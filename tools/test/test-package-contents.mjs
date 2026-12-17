@@ -6,8 +6,16 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/[\\/]$/, "");
+// `npm pack --json` prints an array of manifests on npm <= 11 and an object keyed by package name on npm 12.
+// Read the first manifest from either; any other shape fails with a clear message instead of a TypeError.
+const firstPackManifest = (json) => {
+  const parsed = JSON.parse(json);
+  const manifests = Array.isArray(parsed) ? parsed : parsed && typeof parsed === "object" ? Object.values(parsed) : [];
+  if (!manifests.length || !Array.isArray(manifests[0]?.files)) throw new Error("npm pack --json printed an unrecognized shape: expected an array of manifests (npm <= 11) or an object keyed by package name (npm 12)");
+  return manifests[0];
+};
 const out = execFileSync("npm", ["pack", "--dry-run", "--json"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], shell: process.platform === "win32" });
-const files = JSON.parse(out)[0].files.map((f) => f.path);
+const files = firstPackManifest(out).files.map((f) => f.path);
 const set = new Set(files);
 const failures = [];
 
@@ -46,7 +54,7 @@ for (const r of required) if (!set.has(r)) failures.push(`missing from tarball: 
 if (!failures.length && process.env.TASTECHECK_SKIP_TARBALL !== "1") {
   const work = mkdtempSync(join(tmpdir(), "tastecheck-pack-"));
   try {
-    const pack = JSON.parse(execFileSync("npm", ["pack", "--json", "--pack-destination", work], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], shell: process.platform === "win32" }))[0];
+    const pack = firstPackManifest(execFileSync("npm", ["pack", "--json", "--pack-destination", work], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], shell: process.platform === "win32" }));
     const tgz = join(work, pack.filename);
     const unpacked = join(work, "unpacked");
     mkdirSync(unpacked);
