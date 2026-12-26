@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="branding/tastecheck-hero.webp" alt="TasteCheck — evidence-backed frontend design review and release gate by KyaniteLabs" width="100%">
+</p>
+
 # TasteCheck
 
 ![Before and after: the same product page, AI default on the left, TasteCheck on the right](docs/hero/before-after.png)
