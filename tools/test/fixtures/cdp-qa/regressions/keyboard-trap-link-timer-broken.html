@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keyboard trap link timer broken</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fbfaf7; --ink: #1d1b16; --accent: #0b5a4a; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #14130f; --ink: #f1eee6; --accent: #7fd8c3; } }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.5 Georgia, serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem; }
+  h1 { font-size: 2rem; margin: 0 0 1rem; }
+  h2 { font-size: 1.3rem; margin: 1.5rem 0 0.5rem; }
+  a { color: var(--accent); }
+  a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  p a { display: inline-block; padding: 0.65rem 0; min-height: 44px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Field notes</h1>
+  <p>A plain link pulls focus back 300ms after blur. Tab reaches the second link and leaves before the timer fires.</p>
+  <p><a id="first" href="#one">Jump to section one</a></p>
+  <p><a id="second" href="#two">Jump to section two</a></p>
+  <h2 id="one">Section one</h2>
+  <p>First note.</p>
+  <h2 id="two">Section two</h2>
+  <p>Second note.</p>
+</main>
+<script>
+  const first = document.getElementById("first");
+  first.addEventListener("blur", () => setTimeout(() => first.focus(), 300));
+</script>
+</body>
+</html>
