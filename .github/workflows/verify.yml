@@ -42,8 +42,8 @@ jobs:
           path: |
             ~/.cache/uv
             ~/.local/share/uv
-          key: ${{ runner.os }}-uv-0.11.22-${{ hashFiles('plugins/tastecheck-hermes/plugin.yaml', '.github/workflows/verify.yml') }}
-          restore-keys: ${{ runner.os }}-uv-0.11.22-
+          key: ${{ runner.os }}-uv-0.11.22-plugin-${{ hashFiles('plugins/tastecheck-hermes/plugin.yaml', '.github/workflows/verify.yml') }}
+          restore-keys: ${{ runner.os }}-uv-0.11.22-plugin-
       - name: Vendored CLI matches the repository sources
         run: node tools/hermes/sync-plugin-vendor.mjs --check
       - name: Plugin tests (Python 3.11 and 3.14)
@@ -179,8 +179,8 @@ jobs:
           path: |
             ~/.cache/uv
             ~/.local/share/uv
-          key: ${{ runner.os }}-uv-0.11.22-${{ hashFiles('plugins/tastecheck-hermes/plugin.yaml', '.github/workflows/verify.yml') }}
-          restore-keys: ${{ runner.os }}-uv-0.11.22-
+          key: ${{ runner.os }}-uv-0.11.22-epc-${{ hashFiles('plugins/tastecheck-hermes/plugin.yaml', '.github/workflows/verify.yml') }}
+          restore-keys: ${{ runner.os }}-uv-0.11.22-epc-
       - run: npm ci
       - run: uv run --no-project --python 3.11 python tools/quality/fail_closed_check.py --self-test
       - run: uv run --no-project --python 3.11 python tools/quality/fail_closed_check.py --discover .
