@@ -119,16 +119,46 @@ const trunc = (s, n = 160) => (String(s).length > n ? String(s).slice(0, n - 1) 
    the user's home directory prints as "~". */
 const HOME_DIR = process.env.HOME || homedir();
 const SECRET_KEY = /^(?:token|access_token|id_token|auth|authorization|key|api_?key|secret|password|passwd|pwd|sig|signature|session|sid|code|credential)s?$/i;
-export function redactUrl(raw) {
+const SECRET_QUERY_RE = /([?&](?:token|access_token|id_token|auth|authorization|key|api_?key|secret|password|passwd|pwd|sig|signature|session|sid|code|credential)s?=)[^&#]*/gi;
+function scrubMalformedUrl(s) {
+  let out = String(s ?? "").replace(/^(\/\/)[^\s/?#'"<>]+@/, "$1");
+  out = out.replace(/(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*:\/\/)[^\s/?#'"<>]+@/gi, "$1");
+  out = out.replace(SECRET_QUERY_RE, "$1[redacted]");
+  return out;
+}
+export function redactUrl(raw, base) {
+  const s = String(raw ?? "");
   let u;
-  try { u = new URL(raw); } catch { return String(raw); }
+  try {
+    u = base ? new URL(s, base) : new URL(s);
+  } catch {
+    if (s.startsWith("//")) {
+      try {
+        u = new URL("https:" + s);
+        if (u.username || u.password) { u.username = ""; u.password = ""; }
+        for (const k of [...u.searchParams.keys()]) if (SECRET_KEY.test(k)) u.searchParams.set(k, "[redacted]");
+        return u.href.replace(/^https:/, "");
+      } catch { /* fall through */ }
+    }
+    if (/^[/?#]/.test(s)) {
+      try {
+        u = new URL(s, "https://redact.invalid");
+        for (const k of [...u.searchParams.keys()]) if (SECRET_KEY.test(k)) u.searchParams.set(k, "[redacted]");
+        return u.pathname + u.search + u.hash;
+      } catch { /* fall through */ }
+    }
+    return scrubMalformedUrl(s);
+  }
   if (u.username || u.password) { u.username = ""; u.password = ""; }
   for (const k of [...u.searchParams.keys()]) if (SECRET_KEY.test(k)) u.searchParams.set(k, "[redacted]");
+  if (base && s.startsWith("//")) return u.href.replace(/^https?:/, "");
+  if (base && /^[/?#]/.test(s)) return u.pathname + u.search + u.hash;
+  if (!base && !/^[a-z][a-z0-9+.-]*:/i.test(s)) return u.pathname + u.search + u.hash;
   return u.href;
 }
 export function redactText(s) {
   let t = String(s ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "");
-  t = t.replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@'"<>]+@/gi, "$1"); // userinfo in any embedded URL
+  t = t.replace(/(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*:\/\/)[^\s/?#'"<>]+@/gi, "$1"); // userinfo in any embedded URL
   if (HOME_DIR && HOME_DIR.length > 1) t = t.split(HOME_DIR).join("~");
   try { const fh = pathToFileURL(HOME_DIR).href; if (fh.length > 8) t = t.split(fh).join("file://~"); } catch { /* ignore */ }
   return t;
@@ -534,7 +564,9 @@ function helpers() {
   return { px, rgba, cs, parent, all, sel, rectOf, visible, ratio, over, overA, canvasColor, lum, deepActive, FOCUSABLE, INTERACTIVE, disabled };
 }
 
-/* contrast over every visible text node (open shadow roots + same-origin iframes).
+/* contrast over every visible text node (open shadow roots + same-origin iframes),
+   plus meaningful star/rating glyph pseudo-elements and inline SVG shapes (non-text
+   contrast ≥ 3:1).
    Paint model: walk the whole ancestor chain (never stopping early) and composite the text
    pixel and the background pixel through every background layer AND every group opacity, so
    ancestor opacity compounds over opaque children (a 4%-opacity panel is measured as almost
@@ -544,9 +576,31 @@ function helpers() {
 function pageContrast(H) {
   const { all, cs, parent, rgba, ratio, overA, canvasColor, visible, sel, px, rectOf } = H;
   const bad = [];
-  let checked = 0, skipped = 0, skippedImage = 0, textured = 0, strokeMeasured = 0, worst = null, textBearing = 0;
+  let checked = 0, skipped = 0, skippedImage = 0, textured = 0, strokeMeasured = 0, ratingChecked = 0, ratingBad = 0, worst = null, textBearing = 0;
   const seen = new Set();
   const canvas = canvasColor();
+  const STAR_ONLY_RE = /^[\u2605\u2606\u2B50\u2726\u2727\u2729-\u2730\u22C6\uFE0F\u200D\s]+$/;
+  const STAR_ANY_RE = /[\u2605\u2606\u2B50\u2726\u2727\u2729-\u2730\u22C6]/;
+  const RATING_HINT_RE = /(rating|stars?|review-score)/i;
+  const measureOver = (el, fg0, includeSelf) => {
+    let txt = [fg0[0], fg0[1], fg0[2], fg0[3]];
+    let bgp = [0, 0, 0, 0];
+    let unknown = false, tex = false;
+    for (let p = includeSelf ? el : parent(el); p; p = parent(p)) {
+      const ps = cs(p);
+      const bc = rgba(ps.backgroundColor);
+      const bi = ps.backgroundImage;
+      if (bi && bi !== "none") {
+        if (bc[3] >= 1) tex = true;
+        else if (bgp[3] < 1) unknown = true;
+      }
+      if (bc[3] > 0) { txt = overA(txt, bc); bgp = overA(bgp, bc); }
+      const o = parseFloat(ps.opacity);
+      if (o < 1) { txt[3] *= o; bgp[3] *= o; }
+    }
+    if (unknown) return { unknown: true, tex };
+    return { unknown: false, tex, rt: ratio(overA(txt, canvas), overA(bgp, canvas)) };
+  };
   for (const el of all(true)) {
     if (/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|HEAD|TITLE|META|LINK|SVG|OPTION)$/i.test(el.tagName)) continue;
     let hasText = false;
@@ -567,37 +621,84 @@ function pageContrast(H) {
     // Measure that actual paint; aria-hidden is intentionally not an exclusion from visual QA.
     const strokePaint = fill[3] === 0 && strokeWidth > 0 && stroke[3] > 0;
     const fg0 = strokePaint ? stroke : fill;
-    let txt = [fg0[0], fg0[1], fg0[2], fg0[3]];
-    let bgp = [0, 0, 0, 0];
-    let unknown = false, tex = false;
-    for (let p = el; p; p = parent(p)) {
-      const ps = cs(p);
-      const bc = rgba(ps.backgroundColor);
-      const bi = ps.backgroundImage;
-      if (bi && bi !== "none") {
-        if (bc[3] >= 1) tex = true;          // texture over a solid fallback: measure the fallback
-        else if (bgp[3] < 1) unknown = true; // image is the only paint behind the text
-      }
-      if (bc[3] > 0) { txt = overA(txt, bc); bgp = overA(bgp, bc); }
-      const o = parseFloat(ps.opacity);
-      if (o < 1) { txt[3] *= o; bgp[3] *= o; } // group opacity applies to everything painted so far
-    }
-    if (unknown) { skipped++; skippedImage++; continue; }
-    if (tex) textured++;
-    const base = canvas;
-    const fg = overA(txt, base), bg = overA(bgp, base);
-    const rt = ratio(fg, bg);
+    const m = measureOver(el, fg0, true);
+    if (m.unknown) { skipped++; skippedImage++; continue; }
+    if (m.tex) textured++;
+    const rt = m.rt;
+    const directText = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join("").trim();
+    const isStarGlyph = STAR_ONLY_RE.test(directText) && STAR_ANY_RE.test(directText);
     const size = px(s.fontSize);
     const large = size >= 24 || (size >= 56 / 3 && parseInt(s.fontWeight, 10) >= 700);
-    const need = large ? 3 : 4.5;
-    const paint = strokePaint ? `text-stroke ${s.webkitTextStrokeWidth}` : "text-fill";
+    const need = (isStarGlyph || large) ? 3 : 4.5;
+    const paint = strokePaint ? `text-stroke ${s.webkitTextStrokeWidth}` : (isStarGlyph ? "rating-glyph" : "text-fill");
     if (strokePaint) strokeMeasured++;
+    if (isStarGlyph) ratingChecked++;
     checked++;
     if (!worst || rt < worst.exact) worst = { sel: sel(el), ratio: Math.floor(rt * 100) / 100, exact: rt, paint };
-    if (rt < need) bad.push({ sel: sel(el), ratio: Math.floor(rt * 100) / 100, need, paint, text: (el.textContent || "").trim().slice(0, 30) });
+    if (rt < need) {
+      if (isStarGlyph) ratingBad++;
+      bad.push({ sel: sel(el), ratio: Math.floor(rt * 100) / 100, need, paint, text: (el.textContent || "").trim().slice(0, 30) });
+    }
+  }
+  // Check ::before / ::after pseudo-elements carrying star/rating glyphs and inline SVGs inside rating containers.
+  for (const el of all(true)) {
+    if (/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|HEAD|TITLE|META|LINK|OPTION)$/i.test(el.tagName)) continue;
+    if (!visible(el) || el.closest("[disabled],[aria-disabled='true']")) continue;
+    const w = el.ownerDocument.defaultView || window;
+    for (const pseudo of ["::before", "::after"]) {
+      const ps = w.getComputedStyle(el, pseudo);
+      const content = ps.content;
+      if (!content || content === "none" || content === "normal") continue;
+      if (!STAR_ANY_RE.test(content)) continue;
+      const fg0 = rgba(ps.color);
+      if (fg0[3] <= 0) continue;
+      const m = measureOver(el, fg0, true);
+      if (m.unknown) { skipped++; skippedImage++; continue; }
+      checked++; ratingChecked++;
+      const rt = m.rt;
+      if (!worst || rt < worst.exact) worst = { sel: `${sel(el)}${pseudo}`, ratio: Math.floor(rt * 100) / 100, exact: rt, paint: "rating-pseudo" };
+      if (rt < 3) {
+        ratingBad++;
+        bad.push({ sel: `${sel(el)}${pseudo}`, ratio: Math.floor(rt * 100) / 100, need: 3, paint: "rating-pseudo", text: content.replace(/^["']|["']$/g, "").slice(0, 20) });
+      }
+    }
+    if (el.tagName && el.tagName.toLowerCase() === "svg") {
+      const host = el.closest('[data-rating],[class*="rating" i],[class*="star" i],[aria-label*="rating" i],[aria-label*="star" i]');
+      if (!host) continue;
+      const hint = `${host.getAttribute("data-rating") || ""} ${typeof host.className === "string" ? host.className : ""} ${host.getAttribute("aria-label") || ""} ${el.getAttribute("aria-label") || ""}`;
+      if (!host.hasAttribute("data-rating") && !RATING_HINT_RE.test(hint)) continue;
+      const shapes = [...el.querySelectorAll("path,polygon,circle,rect")].filter((sh) => visible(sh));
+      if (!shapes.length) continue;
+      let shapeWorst = null;
+      for (const sh of shapes) {
+        const ss = cs(sh);
+        const fillVal = ss.fill || "";
+        const strokeVal = ss.stroke || "";
+        // Skip gradient/pattern SVG paints instead of letting rgba() coerce url(#...) to #000.
+        if (/^url\(/i.test(fillVal) || (fillVal === "none" && /^url\(/i.test(strokeVal))) {
+          skipped++; skippedImage++;
+          continue;
+        }
+        const f = fillVal && fillVal !== "none" ? rgba(fillVal) : null;
+        const st = strokeVal && strokeVal !== "none" && !/^url\(/i.test(strokeVal) && px(ss.strokeWidth) > 0 ? rgba(strokeVal) : null;
+        const c = (f && f[3] > 0) ? f : ((st && st[3] > 0) ? st : null);
+        if (!c) continue;
+        const m = measureOver(el, c, true);
+        if (m.unknown) continue;
+        if (shapeWorst === null || m.rt < shapeWorst) shapeWorst = m.rt;
+      }
+      if (shapeWorst !== null) {
+        checked++; ratingChecked++;
+        if (!worst || shapeWorst < worst.exact) worst = { sel: sel(el), ratio: Math.floor(shapeWorst * 100) / 100, exact: shapeWorst, paint: "rating-svg" };
+        if (shapeWorst < 3) {
+          ratingBad++;
+          bad.push({ sel: sel(el), ratio: Math.floor(shapeWorst * 100) / 100, need: 3, paint: "rating-svg", text: (host.getAttribute("aria-label") || "rating svg").slice(0, 30) });
+        }
+      }
+    }
   }
   if (worst) delete worst.exact;
-  return { checked, skipped, skippedImage, textured, textBearing, strokeMeasured, worst, bad: bad.length, sample: bad.slice(0, 5), badSels: bad.slice(0, 300).map((b) => b.sel), canvas: canvas.map((v) => Math.round(v)).join(","), forced: matchMedia("(forced-colors: active)").matches, more: matchMedia("(prefers-contrast: more)").matches };
+  return { checked, skipped, skippedImage, textured, textBearing, strokeMeasured, ratingChecked, ratingBad, worst, bad: bad.length, sample: bad.slice(0, 5), badSels: bad.slice(0, 300).map((b) => b.sel), canvas: canvas.map((v) => Math.round(v)).join(","), forced: matchMedia("(forced-colors: active)").matches, more: matchMedia("(prefers-contrast: more)").matches };
 }
 
 /* horizontal reflow at the current viewport; offenders ignore html/body overflow hacks */
@@ -663,8 +764,21 @@ function pageTapTargets(H) {
 
 function pageKeyboardPre(H) {
   const { all, cs, visible, FOCUSABLE, disabled } = H;
-  const sig = (el) => { const s = cs(el); return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.boxShadow, s.borderTopColor, s.backgroundColor, s.color, s.textDecorationLine, s.transform].join("|"); };
+  const sig = (el) => { const s = cs(el); return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.boxShadow, s.borderTopColor, s.borderRightColor, s.borderBottomColor, s.borderLeftColor, s.backgroundColor, s.color, s.textDecorationLine, s.transform].join("|"); };
+  const snap = (el) => {
+    const s = cs(el);
+    return {
+      outlineStyle: s.outlineStyle, outlineWidth: s.outlineWidth, outlineColor: s.outlineColor,
+      boxShadow: s.boxShadow, borderTopColor: s.borderTopColor, borderTopWidth: s.borderTopWidth,
+      borderBottomColor: s.borderBottomColor, borderBottomWidth: s.borderBottomWidth,
+      borderLeftColor: s.borderLeftColor, borderLeftWidth: s.borderLeftWidth,
+      borderRightColor: s.borderRightColor, borderRightWidth: s.borderRightWidth,
+      backgroundColor: s.backgroundColor, color: s.color,
+      textDecorationLine: s.textDecorationLine, transform: s.transform,
+    };
+  };
   window.__tcBase = new WeakMap();
+  window.__tcBaseObj = new WeakMap();
   window.__tcCounted = new WeakSet();
   window.__tcIds = new WeakMap();
   window.__tcN = 0;
@@ -678,6 +792,7 @@ function pageKeyboardPre(H) {
     n++;
     window.__tcCounted.add(el);
     window.__tcBase.set(el, sig(el));
+    window.__tcBaseObj.set(el, snap(el));
   }
   window.__tcSig = sig;
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
@@ -686,18 +801,119 @@ function pageKeyboardPre(H) {
 }
 
 function pageKeyboardStep(H) {
-  const { deepActive, cs, rgba, px, sel, rectOf } = H;
+  const { deepActive, cs, parent, rgba, ratio, overA, canvasColor, px, sel, rectOf } = H;
   const el = deepActive();
   if (!el || el === document.body || el === document.documentElement) return { body: true };
   let id = window.__tcIds.get(el);
   if (!id) { id = ++window.__tcN; window.__tcIds.set(el, id); (window.__tcEls = window.__tcEls || new Map()).set(id, el); }
   const s = cs(el), r = rectOf(el);
   const proxy = r.width < 2 || r.height < 2 || parseFloat(s.opacity) === 0; // visually-hidden native control: styling lives on a sibling
-  const outline = s.outlineStyle !== "none" && px(s.outlineWidth) > 0 && rgba(s.outlineColor)[3] > 0;
   const base = window.__tcBase.get(el);
+  const baseObj = window.__tcBaseObj && window.__tcBaseObj.get(el);
+  const canvas = canvasColor();
+  const effBg = (node, includeSelf) => {
+    let bgp = [0, 0, 0, 0];
+    for (let p = includeSelf ? node : parent(node); p; p = parent(p)) {
+      const ps = cs(p);
+      const bc = rgba(ps.backgroundColor);
+      if (bc[3] > 0) bgp = overA(bgp, bc);
+      const o = parseFloat(ps.opacity);
+      if (o < 1) bgp[3] *= o;
+    }
+    return overA(bgp, canvas);
+  };
+  const outerBg = effBg(el, false);
+  const selfBg = effBg(el, true);
+  const elOpacity = parseFloat(s.opacity);
+  const splitTopLevel = (str) => {
+    const parts = []; let depth = 0, start = 0;
+    for (let i = 0; i < str.length; i++) {
+      if (str[i] === "(") depth++;
+      else if (str[i] === ")") depth = Math.max(0, depth - 1);
+      else if (str[i] === "," && depth === 0) { parts.push(str.slice(start, i).trim()); start = i + 1; }
+    }
+    if (start < str.length) parts.push(str.slice(start).trim());
+    return parts.filter(Boolean);
+  };
+  const parseShadowColor = (layer) => {
+    const m = layer.match(/(rgba?\([^)]+\)|hsla?\([^)]+\)|color\([^)]+\)|oklch\([^)]+\)|oklab\([^)]+\)|#[0-9a-f]{3,8})/i);
+    if (!m) return null;
+    const c = rgba(m[1]);
+    return c[3] > 0 ? c : null;
+  };
+  const candidates = []; // { kind, ratio, surf }
+  const hasOutline = s.outlineStyle !== "none" && px(s.outlineWidth) > 0 && rgba(s.outlineColor)[3] > 0;
+  if (hasOutline) {
+    const oc = rgba(s.outlineColor);
+    if (elOpacity < 1) oc[3] *= elOpacity;
+    const surf = px(s.outlineOffset) < 0 ? selfBg : outerBg;
+    const rt = ratio(overA(oc, surf), surf);
+    candidates.push({ kind: s.outlineStyle === "auto" ? "auto-outline" : "outline", ratio: rt });
+  }
+  const shadowChanged = s.boxShadow !== "none" && (!baseObj || baseObj.boxShadow !== s.boxShadow);
+  if (shadowChanged) {
+    for (const layer of splitTopLevel(s.boxShadow)) {
+      const c = parseShadowColor(layer);
+      if (!c) continue;
+      if (elOpacity < 1) c[3] *= elOpacity;
+      const surf = /\binset\b/i.test(layer) ? selfBg : outerBg;
+      candidates.push({ kind: "box-shadow", ratio: ratio(overA(c, surf), surf) });
+    }
+  }
+  if (baseObj) {
+    const sides = [
+      ["borderTopColor", "borderTopWidth"],
+      ["borderRightColor", "borderRightWidth"],
+      ["borderBottomColor", "borderBottomWidth"],
+      ["borderLeftColor", "borderLeftWidth"],
+    ];
+    let bestBorder = null;
+    for (const [ck, wk] of sides) {
+      const colorChanged = s[ck] !== baseObj[ck];
+      const widthGrew = wk in baseObj && px(s[wk]) > px(baseObj[wk]);
+      if (!colorChanged && !widthGrew) continue;
+      const nb = rgba(s[ck]);
+      const ob = rgba(baseObj[ck]);
+      if (elOpacity < 1) nb[3] *= elOpacity;
+      if (nb[3] <= 0) continue;
+      const vsOuter = ratio(overA(nb, outerBg), outerBg);
+      const vsOld = ratio(overA(nb, outerBg), overA(ob, outerBg));
+      const score = (widthGrew || vsOld >= 1.5) ? vsOuter : vsOld;
+      if (bestBorder === null || score > bestBorder) bestBorder = score;
+    }
+    if (bestBorder !== null) candidates.push({ kind: "border", ratio: bestBorder });
+    if (s.backgroundColor !== baseObj.backgroundColor) {
+      const nbg = overA(rgba(s.backgroundColor), outerBg);
+      const obg = overA(rgba(baseObj.backgroundColor), outerBg);
+      candidates.push({ kind: "background", ratio: ratio(nbg, obg) });
+    }
+    if (s.textDecorationLine !== baseObj.textDecorationLine && s.textDecorationLine !== "none") {
+      const tc = rgba(s.color);
+      if (tc[3] > 0) candidates.push({ kind: "underline", ratio: ratio(overA(tc, selfBg), selfBg) });
+    }
+  }
   const changed = base !== undefined && base !== window.__tcSig(el);
-  const shadow = s.boxShadow !== "none" && (!base || !base.includes(s.boxShadow));
-  return { id, sel: sel(el), indicator: outline || shadow || changed, proxy };
+  let indicator = false, lowContrast = false, focusRatio = null, focusDetail = "";
+  if (candidates.length > 0) {
+    const best = candidates.reduce((a, b) => (b.ratio > a.ratio ? b : a));
+    focusRatio = Math.floor(best.ratio * 100) / 100;
+    // Chrome's untouched UA "auto" ring renders a dual contrasting halo even if outlineColor reads dark.
+    if (best.kind === "auto-outline" && best.ratio < 3 && !baseObj?.outlineStyle) {
+      indicator = true;
+    } else if (best.kind === "auto-outline" && baseObj && baseObj.outlineStyle === "none") {
+      indicator = true;
+    } else if (best.ratio >= 3) {
+      indicator = true;
+    } else {
+      indicator = false;
+      lowContrast = true;
+      focusDetail = `${best.kind} ${focusRatio}:1 (needs 3:1)`;
+    }
+  } else if (changed) {
+    // Non-color change (e.g. transform) still counts as an indicator.
+    indicator = baseObj ? s.transform !== baseObj.transform : true;
+  }
+  return { id, sel: sel(el), indicator, proxy, lowContrast, focusRatio, focusDetail };
 }
 
 function pageHostPrepare(H, id) {
@@ -1077,6 +1293,370 @@ function pageAxisTicks(H) {
   return { groups: results.length, results: results.slice(0, 20) };
 }
 
+/* ---- Issue #18 runtime accessibility helpers (form semantics, generic aria-label, ratings,
+   safe dialog inspection, external boundaries) ---- */
+
+function scanCounterLabelsShared(root, H, opts = {}) {
+  const { visible, sel } = H;
+  const COUNTER_FRAC = /^\d+\s*(?:\/|of)\s*\d+(?:\s*(?:chars?|characters?|words?|bytes?|letters?|symbols?)(?:\s*(?:used|left|remaining|max))?)?$/i;
+  const COUNTER_UNIT = /^(?:(?:chars?|characters?|words?|count|length)\s*:?\s*)?\d+\s*(?:chars?|characters?|words?|bytes?|letters?|symbols?)(?:\s*(?:used|left|remaining|typed|entered))?$/i;
+  const COUNTER_LEFT = /^(?:(?:chars?|characters?|words?)\s*(?:left|remaining)\s*:?\s*\d+|\d+\s*(?:left|remaining|used))$/i;
+  const COUNTER_KV = /^(?:count|length|characters?|chars?|words?)\s*[:=-]\s*\d+(?:\s*\/\s*\d+)?$/i;
+  const isCounterOnly = (t) => {
+    const s = String(t || "").replace(/\s+/g, " ").trim();
+    if (!s || s.length > 48) return false;
+    return COUNTER_FRAC.test(s) || COUNTER_UNIT.test(s) || COUNTER_LEFT.test(s) || COUNTER_KV.test(s);
+  };
+  const els = opts.deep ? H.all(true) : [...root.querySelectorAll('textarea,select,input:not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"])')];
+  let checked = 0;
+  const counterOnly = [];
+  for (const el of els) {
+    if (!el.matches || !el.matches('textarea,select,input:not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"])')) continue;
+    if (!visible(el)) continue;
+    checked++;
+    const doc = el.ownerDocument || document;
+    let source = null, text = "", live = false;
+    const al = (el.getAttribute("aria-label") || "").trim();
+    const alb = (el.getAttribute("aria-labelledby") || "").trim();
+    if (al) {
+      source = "aria-label"; text = al;
+    } else if (alb) {
+      const refs = alb.split(/\s+/).map((id) => doc.getElementById(id)).filter(Boolean);
+      if (refs.length) {
+        source = "aria-labelledby";
+        text = refs.map((r) => (r.textContent || "").trim()).join(" ").trim();
+        live = refs.some((r) => r.hasAttribute("aria-live") || r.getAttribute("role") === "status");
+      }
+    } else if (el.labels && el.labels.length) {
+      source = "<label>";
+      text = [...el.labels].map((l) => (l.textContent || "").trim()).join(" ").trim();
+      live = [...el.labels].some((l) => l.hasAttribute("aria-live") || l.getAttribute("role") === "status" || !!l.querySelector('[aria-live],[role="status"]'));
+    }
+    if (source && isCounterOnly(text)) {
+      const s = sel(el);
+      counterOnly.push({
+        sel: s, source, text, live,
+        msg: `counter-only label on ${s} (${source} "${text}"${live ? ", live region" : ""}): use an immutable <label>/aria-label, put instructions in aria-describedby, and keep the counter in a separate aria-live="polite" status element`,
+      });
+    }
+  }
+  return { checked, counterOnly };
+}
+
+function scanGenericAriaAndRatingsShared(root, H, opts = {}) {
+  const { visible, sel } = H;
+  const PROHIBITED_ROLES = new Set([
+    "", "generic", "none", "presentation", "caption", "code", "deletion",
+    "emphasis", "insertion", "mark", "paragraph", "strong", "subscript",
+    "suggestion", "superscript",
+  ]);
+  const STAR_ANY_RE = /[\u2605\u2606\u2B50\u2726\u2727\u2729-\u2730\u22C6]/;
+  const STAR_ONLY_RE = /^[\u2605\u2606\u2B50\u2726\u2727\u2729-\u2730\u22C6\uFE0F\u200D\s]+$/;
+  const els = opts.deep ? H.all(true) : [...root.querySelectorAll("*")];
+  const genericAria = [];
+  const ratingUnlabeled = [];
+  for (const el of els) {
+    if (!visible(el)) continue;
+    const tag = el.tagName ? el.tagName.toLowerCase() : "";
+    if (tag === "div" || tag === "span") {
+      const hasLabel = (el.getAttribute("aria-label") || "").trim().length > 0;
+      const hasLabelBy = (el.getAttribute("aria-labelledby") || "").trim().length > 0;
+      if (hasLabel || hasLabelBy) {
+        const rawRole = (el.getAttribute("role") || "").trim().toLowerCase();
+        const role = rawRole ? rawRole.split(/\s+/)[0] : "";
+        if (PROHIBITED_ROLES.has(role)) {
+          const attr = hasLabel ? "aria-label" : "aria-labelledby";
+          const val = (el.getAttribute(attr) || "").trim().slice(0, 40);
+          genericAria.push({
+            sel: sel(el), tag, attr, role: rawRole || "(none)", value: val,
+            msg: `generic <${tag}> with ${attr}="${val}" has no valid semantic role (role=${rawRole || "none"}): add a semantic role (e.g. role="img", role="group", role="region") or use a native landmark/element`,
+          });
+        }
+      }
+    }
+    if (opts.skipRatings) continue;
+    const hasRatingAttr = el.hasAttribute && el.hasAttribute("data-rating");
+    const txt = (el.textContent || "").trim();
+    const isStarText = txt.length > 0 && STAR_ONLY_RE.test(txt) && STAR_ANY_RE.test(txt) && el.children.length === 0;
+    if (hasRatingAttr || isStarText) {
+      const named = (el.getAttribute("aria-label") || "").trim().length > 0
+        || (el.getAttribute("aria-labelledby") || "").trim().length > 0
+        || (el.getAttribute("title") || "").trim().length > 0
+        || (hasRatingAttr && !STAR_ONLY_RE.test(txt) && txt.length > 0)
+        || (el.getAttribute("aria-hidden") === "true" && !!el.closest('[aria-label],[aria-labelledby]'));
+      if (!named) {
+        ratingUnlabeled.push({
+          sel: sel(el),
+          msg: `rating container ${sel(el)} has no accessible name (add role="img" and aria-label describing the rating, e.g. "4 out of 5 stars")`,
+        });
+      }
+    }
+  }
+  return { genericAria, ratingUnlabeled };
+}
+
+function pageFormSemantics(H, scanCounter) {
+  const res = scanCounter(document, H, { deep: true });
+  return { checked: res.checked, counterOnly: res.counterOnly.slice(0, 20) };
+}
+
+function pageGenericAriaAndRatings(H, scanAria) {
+  const res = scanAria(document, H, { deep: true });
+  return { genericAria: res.genericAria.slice(0, 20), ratingUnlabeled: res.ratingUnlabeled.slice(0, 10) };
+}
+
+/* Safely inspect open and closed <dialog> elements (plus safe dialog triggers).
+   Never navigates away, never submits forms, never clicks destructive controls. */
+function pageDialogInspect(H, scanCounter, scanAria) {
+  const { visible, sel, rectOf } = H;
+  const DESTRUCTIVE_RE = /\b(submit|delete|remove|buy|pay|checkout|purchase|send|logout|log out|sign out|confirm|reset|cancel account|unsubscribe)\b/i;
+  const accName = (el) => {
+    const doc = el.ownerDocument || document;
+    const al = (el.getAttribute("aria-label") || "").trim();
+    if (al) return al;
+    const alb = (el.getAttribute("aria-labelledby") || "").trim();
+    if (alb) {
+      const t = alb.split(/\s+/).map((id) => { const n = doc.getElementById(id); return n ? (n.textContent || "").trim() : ""; }).join(" ").trim();
+      if (t) return t;
+    }
+    if (el.labels && el.labels.length) {
+      const t = [...el.labels].map((l) => (l.textContent || "").trim()).join(" ").trim();
+      if (t) return t;
+    }
+    const title = (el.getAttribute("title") || "").trim();
+    if (title) return title;
+    const clone = el.cloneNode(true);
+    for (const h of clone.querySelectorAll('[aria-hidden="true"],script,style')) h.remove();
+    const visibleText = (clone.textContent || "").replace(/\s+/g, " ").trim();
+    if (visibleText) return visibleText;
+    const imgAlt = [...clone.querySelectorAll("img[alt]")].map((i) => (i.getAttribute("alt") || "").trim()).filter(Boolean).join(" ");
+    if (imgAlt) return imgAlt;
+    const svgTitle = [...clone.querySelectorAll("svg title")].map((t) => (t.textContent || "").trim()).filter(Boolean).join(" ");
+    if (svgTitle) return svgTitle;
+    if (el.tagName === "INPUT" && (el.value || el.placeholder)) return (el.value || el.placeholder).trim();
+    return "";
+  };
+  const auditDialog = (d, method) => {
+    const controls = [...d.querySelectorAll('button,[role="button"],a[href],input:not([type="hidden"]),select,textarea')]
+      .filter((c) => !c.matches(":disabled") && visible(c));
+    const unlabeled = [];
+    for (const c of controls) {
+      if (!accName(c)) {
+        const isIcon = !!c.querySelector("svg,img,i");
+        unlabeled.push({
+          sel: sel(c), dialog: sel(d), iconOnly: isIcon,
+          msg: `unlabeled ${isIcon ? "icon-only " : ""}control inside dialog ${sel(d)}: ${sel(c)} has no accessible name (add aria-label, visible text, or <svg><title>)`,
+        });
+      }
+    }
+    const formRes = scanCounter(d, H, { deep: false });
+    const ariaRes = scanAria(d, H, { deep: false, skipRatings: true });
+    const r = rectOf(d);
+    return { sel: sel(d), method, visible: visible(d) && r.width > 0 && r.height > 0, controls: controls.length, unlabeled, counterLabels: formRes.counterOnly, genericAria: ariaRes.genericAria };
+  };
+
+  const prevFocus = document.activeElement;
+  const inspected = [];
+  const blocked = [];
+  const seenDialogs = new Set();
+
+  // 1. Already-open dialogs
+  for (const d of document.querySelectorAll('dialog[open],[role="dialog"],[role="alertdialog"],[aria-modal="true"]')) {
+    if (!visible(d)) continue;
+    seenDialogs.add(d);
+    inspected.push(auditDialog(d, "already-open"));
+  }
+  // 2. Closed native <dialog> elements — open safely with showModal(), inspect, close
+  for (const d of document.querySelectorAll("dialog:not([open])")) {
+    if (seenDialogs.has(d)) continue;
+    seenDialogs.add(d);
+    let opened = false, method = "showModal", err = null;
+    try {
+      if (typeof d.showModal === "function") d.showModal();
+      else { d.setAttribute("open", ""); method = "open-attr"; }
+      opened = d.hasAttribute("open") && visible(d);
+      if (!opened) {
+        blocked.push({ sel: sel(d), reason: err ? `failed to open (${err})` : "dialog remained hidden/zero-size when opened" });
+      } else {
+        inspected.push(auditDialog(d, method));
+      }
+    } catch (e) {
+      try {
+        d.setAttribute("open", ""); method = "open-attr"; opened = visible(d);
+        if (!opened) blocked.push({ sel: sel(d), reason: `failed to open (${e.message})` });
+        else inspected.push(auditDialog(d, method));
+      } catch (e2) {
+        blocked.push({ sel: sel(d), reason: `failed to open (${e2.message || e.message})` });
+      }
+    } finally {
+      try { if (typeof d.close === "function" && d.open) d.close(); else d.removeAttribute("open"); } catch { /* ignore */ }
+    }
+  }
+  // 3. Explicit dialog triggers pointing to missing/unopenable targets (never click links/submit/destructive)
+  for (const trig of document.querySelectorAll('[aria-haspopup="dialog"],[data-modal-target],[data-dialog-target],[data-open-dialog]')) {
+    if (!visible(trig)) continue;
+    const tag = trig.tagName.toLowerCase();
+    if (tag === "a" || trig.getAttribute("type") === "submit") continue;
+    const label = accName(trig);
+    if (DESTRUCTIVE_RE.test(label)) continue;
+    const targetId = trig.getAttribute("data-modal-target") || trig.getAttribute("data-dialog-target") || trig.getAttribute("data-open-dialog") || trig.getAttribute("aria-controls");
+    if (!targetId) continue;
+    const target = document.getElementById(targetId.replace(/^#/, ""));
+    if (!target) {
+      blocked.push({ sel: sel(trig), reason: `dialog trigger references missing target #${targetId.replace(/^#/, "")}` });
+      continue;
+    }
+    if (seenDialogs.has(target)) continue;
+    seenDialogs.add(target);
+    const wasHidden = target.hasAttribute("hidden");
+    const wasOpen = target.hasAttribute("open");
+    const prevDisplay = target.style.display;
+    try {
+      if (target.tagName === "DIALOG" && typeof target.showModal === "function") target.showModal();
+      else { target.removeAttribute("hidden"); if (getComputedStyle(target).display === "none") target.style.display = "block"; }
+      if (!visible(target)) blocked.push({ sel: sel(target), reason: `dialog target for ${sel(trig)} remained hidden when revealed` });
+      else inspected.push(auditDialog(target, `trigger:${sel(trig)}`));
+    } catch (e) {
+      blocked.push({ sel: sel(target), reason: `could not reveal dialog target for ${sel(trig)}: ${e.message}` });
+    } finally {
+      try { if (target.tagName === "DIALOG" && target.open) target.close(); } catch { /* ignore */ }
+      if (!wasOpen) target.removeAttribute("open");
+      if (wasHidden) target.setAttribute("hidden", "");
+      target.style.display = prevDisplay;
+    }
+  }
+  try {
+    if (prevFocus && prevFocus !== document.body && prevFocus.isConnected && typeof prevFocus.focus === "function") {
+      prevFocus.focus({ preventScroll: true });
+    } else if (document.activeElement && document.activeElement !== document.body && typeof document.activeElement.blur === "function") {
+      document.activeElement.blur();
+    }
+  } catch { /* ignore */ }
+  const unlabeledControls = inspected.flatMap((d) => d.unlabeled);
+  const dialogCounterLabels = inspected.flatMap((d) => d.counterLabels);
+  const dialogGenericAria = inspected.flatMap((d) => d.genericAria);
+  return {
+    inspected: inspected.map((d) => ({ sel: d.sel, method: d.method, controls: d.controls, unlabeledCount: d.unlabeled.length })),
+    unlabeledControls: unlabeledControls.slice(0, 20),
+    dialogCounterLabels: dialogCounterLabels.slice(0, 10),
+    dialogGenericAria: dialogGenericAria.slice(0, 10),
+    blocked: blocked.slice(0, 10),
+  };
+}
+
+/* Detect external/blocked boundaries that a light-DOM audit cannot clear:
+   protected routes (password gate / login wall), cross-origin iframes, app embeds,
+   and checkout handoffs. Full URLs are returned raw so Node redacts BEFORE truncating. */
+function pageExternalBoundaries(H, { docStatus } = {}) {
+  const { all, visible, sel } = H;
+  // 1. Protected route / password wall (preserve pathname case so HOME_DIR redaction matches)
+  const pwSignals = [];
+  if (docStatus === 401 || docStatus === 403) pwSignals.push(`HTTP ${docStatus} on main document`);
+  const rawPath = location.pathname || "";
+  const bodyText = (document.body ? document.body.innerText : "").replace(/\s+/g, " ").trim();
+  const titleText = (document.title || "").trim();
+  const combined = `${titleText} ${bodyText}`.toLowerCase();
+  const hasPwInput = [...document.querySelectorAll('input[type="password"]')].some((i) => visible(i));
+  const hasPwGateAttr = !!document.querySelector('[data-password-gate],[data-protected-route],[data-auth-gate]');
+  const hasPwAction = !!document.querySelector('form[action*="/password"],form[action*="/login"],form[action*="/signin"]');
+  const WALL_RE = /\b(enter (?:the )?(?:store |site |preview )?password|password[- ]protected|preview is password|opening soon.{0,60}password|sign in to continue|log in to continue|authentication required|access denied|enter password to (?:view|continue|enter))\b/i;
+  if (hasPwGateAttr) pwSignals.push("explicit password-gate/protected-route marker");
+  if (hasPwInput && WALL_RE.test(combined)) pwSignals.push("password input with gate/wall copy");
+  else if (hasPwInput && hasPwAction && bodyText.length < 600) pwSignals.push("password login form interstitial");
+  else if (hasPwInput && /\/(?:password|login|signin|sign-in|auth|locked)(?:\/|$)/i.test(rawPath) && bodyText.length < 800) pwSignals.push(`password input on protected route ${rawPath}`);
+  else if (hasPwInput && bodyText.length < 300) pwSignals.push("password-only page interstitial");
+
+  // 2. Shadow roots & iframes (same-origin vs cross-origin/third-party)
+  let shadowRoots = 0, sameOriginIframes = 0;
+  const crossOriginIframes = [];
+  const EMBED_SRC_RE = /(checkout|stripe\.com|paypal\.com|shopify\.com|shop\.app|klaviyo|intercom|zendesk|hubspot|typeform|calendly|recaptcha|hcaptcha|turnstile)/i;
+  const appEmbeds = [];
+  const pageOrigin = location.origin && location.origin !== "null" ? location.origin : null;
+  const pageIsFile = location.protocol === "file:";
+  for (const el of all(true)) {
+    if (el.shadowRoot) shadowRoots++;
+    let iframeMarkedEmbed = false;
+    if (el.tagName === "IFRAME") {
+      const rawSrc = (el.getAttribute("src") || "").trim();
+      const hasSrcdoc = el.hasAttribute("srcdoc") && (el.getAttribute("srcdoc") || "").trim().length > 0;
+      const sandbox = (el.getAttribute("sandbox") || "").trim();
+      const opaqueSandbox = el.hasAttribute("sandbox") && !/\ballow-same-origin\b/i.test(sandbox);
+      let inspectable = false;
+      try { inspectable = !!(el.contentDocument && el.contentDocument.documentElement); } catch { inspectable = false; }
+      let isCrossOrigin = false;
+      if (rawSrc && !/^(about:blank|#)/i.test(rawSrc)) {
+        try {
+          const u = new URL(rawSrc, location.href);
+          if (u.protocol === "http:" || u.protocol === "https:") {
+            isCrossOrigin = !pageOrigin || u.origin !== pageOrigin;
+          } else if (u.protocol === "file:") {
+            // Do not misclassify relative file:// iframes as cross-origin just because origin === "null".
+            isCrossOrigin = !pageIsFile;
+          } else if (u.protocol === "data:") {
+            isCrossOrigin = !inspectable;
+          } else if (u.protocol !== "about:") {
+            isCrossOrigin = true;
+          }
+        } catch { isCrossOrigin = true; }
+      }
+      if (!rawSrc && !hasSrcdoc && !opaqueSandbox) {
+        if (inspectable) sameOriginIframes++;
+        continue;
+      }
+      if (inspectable && !isCrossOrigin && !opaqueSandbox) {
+        sameOriginIframes++;
+      } else {
+        const desc = rawSrc || (hasSrcdoc ? "(sandboxed srcdoc)" : "(opaque iframe)");
+        crossOriginIframes.push({ sel: sel(el), src: desc, title: el.getAttribute("title") || "" });
+        if (EMBED_SRC_RE.test(rawSrc) || el.hasAttribute("data-app-embed")) {
+          appEmbeds.push({ sel: sel(el), src: desc, kind: "iframe-embed" });
+          iframeMarkedEmbed = true;
+        }
+      }
+    }
+    if (!iframeMarkedEmbed && el.hasAttribute && (el.hasAttribute("data-app-embed") || el.hasAttribute("data-shopify-app-block") || el.hasAttribute("data-third-party-embed") || el.hasAttribute("data-embed-provider") || (typeof el.className === "string" && /\bshopify-app-block\b/.test(el.className)))) {
+      appEmbeds.push({ sel: sel(el), src: el.getAttribute("data-embed-provider") || el.getAttribute("data-app-embed") || "app-embed", kind: "app-embed" });
+    }
+  }
+
+  // 3. Checkout handoffs (external/hosted checkout hosts, checkout form actions, or explicit handoff markers)
+  const checkoutHandoffs = [];
+  const EXTERNAL_CHECKOUT_RE = /(checkout\.stripe\.com|pay\.stripe\.com|paypal\.com\/(?:checkout|cgi-bin\/webscr)|shop\.app\/checkout)/i;
+  const FORM_CHECKOUT_RE = /(checkout\.stripe\.com|pay\.stripe\.com|paypal\.com\/(?:checkout|cgi-bin\/webscr)|shop\.app\/checkout|\/checkouts?(?:\/|$|\?)|\/cart\/checkout)/i;
+  const isCrossOriginUrl = (raw) => {
+    try {
+      const u = new URL(raw, location.href);
+      if (u.protocol === "http:" || u.protocol === "https:") return !pageOrigin || u.origin !== pageOrigin;
+      return false;
+    } catch { return false; }
+  };
+  for (const el of all(true)) {
+    if (el.tagName === "FORM") {
+      const action = (el.getAttribute("action") || "").trim();
+      if (action && (FORM_CHECKOUT_RE.test(action) || el.hasAttribute("data-checkout-handoff") || el.hasAttribute("data-external-checkout"))) {
+        checkoutHandoffs.push({ sel: sel(el), target: action, kind: "form-action" });
+      }
+    } else if (el.tagName === "A") {
+      const href = (el.getAttribute("href") || "").trim();
+      const explicit = el.hasAttribute("data-checkout-handoff") || el.hasAttribute("data-external-checkout");
+      if (href && !href.startsWith("#") && (explicit || EXTERNAL_CHECKOUT_RE.test(href) || (FORM_CHECKOUT_RE.test(href) && isCrossOriginUrl(href)))) {
+        checkoutHandoffs.push({ sel: sel(el), target: href, kind: "link-handoff" });
+      }
+    } else if (el.hasAttribute && (el.hasAttribute("data-checkout-handoff") || el.hasAttribute("data-external-checkout") || el.getAttribute("data-boundary") === "checkout")) {
+      checkoutHandoffs.push({ sel: sel(el), target: el.getAttribute("data-checkout-handoff") || el.getAttribute("data-external-checkout") || "checkout", kind: "explicit-marker" });
+    }
+  }
+
+  return {
+    protected_route: { detected: pwSignals.length > 0, signals: pwSignals },
+    shadow_roots: shadowRoots,
+    same_origin_iframes: sameOriginIframes,
+    cross_origin_iframes: crossOriginIframes.slice(0, 10),
+    app_embeds: appEmbeds.slice(0, 10),
+    checkout_handoffs: checkoutHandoffs.slice(0, 10),
+  };
+}
+
 /* ------------------------------------------------------------------- main */
 const page = (fn, ...args) => `(${fn})((${helpers})(), ...${JSON.stringify(args)})`;
 
@@ -1168,7 +1748,9 @@ async function main() {
     const cold = { console: [], exceptions: [], dropped: 0 };
     const pushCapped = (arr, v) => { if (arr.length < CAP) arr.push(v); else cold.dropped++; };
     let coldOpen = true;
+    let mainFrameIdRef = null;
     const net = new Map(); // requestId -> {url, status}
+    let docStatus = null;
     const bad = [];
     let badDropped = 0;
     const pushBad = (v) => { if (bad.length < 500) bad.push(v); else badDropped++; };
@@ -1176,7 +1758,7 @@ async function main() {
     on("Runtime.exceptionThrown", (p) => { if (coldOpen) pushCapped(cold.exceptions, clean((p.exceptionDetails.exception && p.exceptionDetails.exception.description) || p.exceptionDetails.text, 140)); });
     on("Log.entryAdded", (p) => { const e = p.entry; if (coldOpen && e.source !== "network" && (e.level === "error" || e.level === "warning")) pushCapped(cold.console, { level: e.level === "error" ? "error" : "warn", text: clean(e.text, 140) }); });
     on("Network.requestWillBeSent", (p) => { if (net.size < 5000) net.set(p.requestId, { url: p.request.url, status: null }); });
-    on("Network.responseReceived", (p) => { const r = net.get(p.requestId) || { url: p.response.url }; r.status = p.response.status; if (net.size < 5000) net.set(p.requestId, r); if (p.response.status >= 400) pushBad(`${p.response.status} ${redactUrl(p.response.url)}`); });
+    on("Network.responseReceived", (p) => { const r = net.get(p.requestId) || { url: p.response.url }; r.status = p.response.status; if (net.size < 5000) net.set(p.requestId, r); if (p.type === "Document" && p.frameId === mainFrameIdRef) docStatus = p.response.status; if (p.response.status >= 400) pushBad(`${p.response.status} ${redactUrl(p.response.url)}`); });
     on("Network.loadingFailed", (p) => {
       const r = net.get(p.requestId);
       if (!r || /^(data|blob|chrome-extension):/.test(r.url) || p.errorText === "net::ERR_ABORTED" || p.canceled) return;
@@ -1221,6 +1803,7 @@ async function main() {
     const incomplete = [];
     const tree = await send("Page.getFrameTree");
     const mainFrameId = tree.frameTree.frame.id;
+    mainFrameIdRef = mainFrameId;
     const nav = await send("Page.navigate", { url });
     if (nav.errorText) throw new ToolError(`could not load ${redactText(redactUrl(url))}: ${nav.errorText}`);
     const isLoad = (p) => p.name === "load" && p.frameId === (nav.frameId || mainFrameId) && (!nav.loaderId || p.loaderId === nav.loaderId);
@@ -1235,6 +1818,10 @@ async function main() {
     const finalTree = await send("Page.getFrameTree").catch(() => null);
     const finalUrl = finalTree ? finalTree.frameTree.frame.url + (finalTree.frameTree.frame.urlFragment || "") : null;
     const coldInfo = await evaluate(page(pageColdLoad));
+    const formSemantics = await evaluate(`(${pageFormSemantics})((${helpers})(), (${scanCounterLabelsShared}))`).catch((e) => ({ checked: 0, counterOnly: [], error: e.message }));
+    const ariaRatings = await evaluate(`(${pageGenericAriaAndRatings})((${helpers})(), (${scanGenericAriaAndRatingsShared}))`).catch((e) => ({ genericAria: [], ratingUnlabeled: [], error: e.message }));
+    const dialogInspect = await evaluate(`(${pageDialogInspect})((${helpers})(), (${scanCounterLabelsShared}), (${scanGenericAriaAndRatingsShared}))`).catch((e) => ({ inspected: [], unlabeledControls: [], dialogCounterLabels: [], dialogGenericAria: [], blocked: [], error: e.message }));
+    const extBoundaries = await evaluate(page(pageExternalBoundaries, { docStatus })).catch((e) => ({ protected_route: { detected: false, signals: [] }, shadow_roots: 0, same_origin_iframes: 0, cross_origin_iframes: [], app_embeds: [], checkout_handoffs: [], error: e.message }));
     const gate = auditSrc ? await evaluate(`${auditSrc}\n;JSON.parse(JSON.stringify(window.__gateAudit || null))`).catch((e) => ({ error: e.message })) : null;
     coldOpen = false;
 
@@ -1264,6 +1851,15 @@ async function main() {
         warns.push(...coldWarns.map((w) => trunc(w, 100)).slice(0, 2));
       } else if (gate && gate.error) gateNote = `gate-audit error: ${trunc(gate.error, 80)}`;
       if (coldInfo.readyState !== "complete") warns.push(`document.readyState was "${coldInfo.readyState}" after load`);
+      if (formSemantics.error) return { status: "not_run", evidence: `form semantics probe error: ${clean(formSemantics.error, 140)}` };
+      if (ariaRatings.error) return { status: "not_run", evidence: `ARIA/rating semantics probe error: ${clean(ariaRatings.error, 140)}` };
+      if (dialogInspect.error) return { status: "not_run", evidence: `dialog inspection error: ${clean(dialogInspect.error, 140)}` };
+      const counterIssues = [...(formSemantics.counterOnly || []), ...(dialogInspect.dialogCounterLabels || [])];
+      const genericAriaIssues = [...(ariaRatings.genericAria || []), ...(dialogInspect.dialogGenericAria || [])];
+      const ratingUnlabeled = ariaRatings.ratingUnlabeled || [];
+      if (counterIssues.length) issues.push(...counterIssues.slice(0, 2).map((c) => trunc(c.msg, 260)));
+      if (genericAriaIssues.length) issues.push(...genericAriaIssues.slice(0, 2).map((g) => trunc(g.msg, 260)));
+      if (ratingUnlabeled.length) warns.push(...ratingUnlabeled.slice(0, 2).map((r) => trunc(r.msg, 260)));
       const base = `title "${trunc(coldInfo.title, 40)}", ${coldInfo.textLen} chars of text, h1×${coldInfo.h1}; ${navNote}`;
       if (issues.length) return { status: "fail", evidence: `${issues.join("; ")} (${base})` };
       if (warns.length) return { status: "warn", evidence: `${warns.join("; ")} (${base})` };
@@ -1355,8 +1951,16 @@ async function main() {
     await run("modalEscape", async () => {
       const errs = geo.modal.filter((m) => m.r.error);
       if (errs.length) return { status: "not_run", evidence: `modal probe error: ${errs.map((m) => `${m.label} ${clean(m.r.error, 80)}`).join("; ")}` };
+      if (dialogInspect.error) return { status: "not_run", evidence: `dialog inspection error: ${clean(dialogInspect.error, 140)}` };
+      const blockedD = dialogInspect.blocked || [];
+      const unlabeledCtrl = dialogInspect.unlabeledControls || [];
       const all = geo.modal.flatMap((m) => m.r.dialogs.map((d) => ({ ...d, label: m.label })));
-      if (!all.length) return { status: "n/a", evidence: "no open dialog / [role=dialog] / [aria-modal=true] at 320px or 390px" };
+      if (blockedD.length) return { status: "fail", evidence: `blocked dialog(s) unverifiable in runtime audit: ${blockedD.slice(0, 3).map((b) => `${clean(b.sel, 80)}: ${clean(b.reason, 140)}`).join("; ")}; ensure the trigger opens a visible dialog or mark it as an external boundary` };
+      if (unlabeledCtrl.length) return { status: "fail", evidence: `${unlabeledCtrl.length} control(s) inside dialog lack an accessible name: ${unlabeledCtrl.slice(0, 3).map((u) => clean(u.msg, 260)).join("; ")}` };
+      if (!all.length) {
+        if ((dialogInspect.inspected || []).length) return { status: "pass", evidence: `inspected ${dialogInspect.inspected.length} dialog(s) safely (${dialogInspect.inspected.map((d) => `${clean(d.sel, 80)} via ${clean(d.method, 80)}`).slice(0, 3).join(", ")}): every interactive control has an accessible name` };
+        return { status: "n/a", evidence: "no open or closed dialog / [role=dialog] / [aria-modal=true] detected" };
+      }
       const trapped = all.filter((d) => d.closers > 0 && d.reachable === 0);
       const unlabeled = all.filter((d) => d.closers === 0);
       if (trapped.length) return { status: "fail", evidence: `mobile modal escape off-screen: ${trapped.slice(0, 3).map((d) => `${d.sel} at ${d.label}: ${d.closers} close control(s), none inside the ${d.label} visual viewport (${d.sample.map((c) => `«${c.label}» @${c.r}`).join(", ")})`).join("; ")}` };
@@ -1477,7 +2081,8 @@ async function main() {
       const innerHosts = [...new Set(innerStops.map((s) => s.sel))];
       const unchecked = innerHosts.filter((sel) => { const id = innerStops.find((s) => s.sel === sel).id; return rings[id] !== "seen" && rings[id] !== "missing"; });
       const ringless = innerHosts.filter((sel) => rings[innerStops.find((s) => s.sel === sel).id] === "missing").map((sel) => `${sel} (its inner stops draw no ring)`);
-      const noRing = [...new Set([...hits.filter((s) => !s.indicator && !s.proxy && !innerIds.has(s.id)).map((s) => s.sel), ...ringless])];
+      const noRing = [...new Set([...hits.filter((s) => !s.indicator && !s.lowContrast && !s.proxy && !innerIds.has(s.id)).map((s) => s.sel), ...ringless])];
+      const lowContrastRing = [...new Map(hits.filter((s) => s.lowContrast && !s.proxy && !innerIds.has(s.id)).map((s) => [s.id, `${s.sel} (${s.focusDetail})`])).values()];
       /* Budget spent without focus ever leaving the page means Tab is cycling somewhere. A walk that
          can leave reaches the document again within 2 * (n + inner stops) + 5 (allowing one wrap
          pass), at any page size, and even when every page focusable was touched once on the way:
@@ -1494,6 +2099,7 @@ async function main() {
       if (trap) return { status: "fail", evidence: `keyboard trap: focus stuck/cycling in ${reached} of ${pre.n} focusables (${stats})` };
       if (hits.length === 0) return { status: "fail", evidence: `Tab never moved focus to any of ${pre.n} focusable elements` };
       if (noRing.length) return { status: "fail", evidence: `no visible focus indicator on ${noRing.length}: ${noRing.slice(0, 3).join(", ")} (${stats})` };
+      if (lowContrastRing.length) return { status: "fail", evidence: `low-contrast/invisible focus indicator on ${lowContrastRing.length}: ${lowContrastRing.slice(0, 3).join(", ")} (${stats})` };
       const warns = [];
       if (pre.posTab) warns.push(`${pre.posTab} element(s) with tabindex>0 override natural order`);
       if (unchecked.length) warns.push(`focus ring on the stops inside ${trunc(unchecked.join(", "), 80)} not pixel-checked (host animates or could not be captured)`);
@@ -1532,7 +2138,7 @@ async function main() {
     });
 
     /* ---- contrast + themes + motion at desktop */
-    const contrastLine = (r) => `${r.checked} text pairs measured of ${r.textBearing} visible text elements${r.skipped ? `; ${r.skipped} unknown (image/gradient-only background, disabled, gradient text)` : ""}${r.textured ? `; ${r.textured} over a texture with a solid fallback` : ""}; canvas ${r.canvas}`;
+    const contrastLine = (r) => `${r.checked} ${r.ratingChecked ? "text/non-text" : "text"} pairs measured of ${r.textBearing} visible text elements${r.ratingChecked ? `; ${r.ratingChecked} rating/star glyph(s) measured` : ""}${r.skipped ? `; ${r.skipped} unknown (image/gradient-only background, disabled, gradient text)` : ""}${r.textured ? `; ${r.textured} over a texture with a solid fallback` : ""}; canvas ${r.canvas}`;
     await run("contrast", async () => {
       const r = await evaluate(page(pageContrast));
       if (r.checked === 0) return { status: r.textBearing ? "not_run" : "n/a", evidence: r.textBearing ? `0 measurable text pairs on a page with ${r.textBearing} visible text elements (${r.skipped} unknown): coverage cannot support an AA claim` : "no visible text" };
@@ -1690,11 +2296,31 @@ async function main() {
       return { status: "pass", evidence: `scanned ${text.length} chars of rendered text/alt/aria-label and ${copy.nodes} text nodes (incl. shadow roots, same-origin iframes; <code>/<pre> examples allowlisted): no machine or container paths, credentials, PII patterns, dev notes, INTERNAL labels, NaN/undefined/[object Object] or placeholder copy` };
     });
 
+    const BOUNDARY_SENTINELS = new Set(["(sandboxed srcdoc)", "(opaque iframe)", "app-embed", "checkout"]);
+    const scrubBoundaryVal = (v, base, n = 120) => {
+      const s = String(v ?? "");
+      return BOUNDARY_SENTINELS.has(s) ? clean(s, n) : trunc(redactText(redactUrl(s, base)), n);
+    };
     await run("shadowIframes", async () => {
-      const r = await evaluate(page(pageShadowFrames));
-      if (!r.shadow && !r.same && !r.cross) return { status: "n/a", evidence: "no shadow roots or iframes on the page" };
-      const cov = `${r.shadow} open shadow root(s) and ${r.same} same-origin iframe(s) traversed by the contrast, text, leak and focus probes (reflow/tap-target/geometry probes: top document + open shadow roots)`;
-      if (r.cross) return { status: "warn", evidence: `${r.cross} cross-origin iframe(s) NOT inspectable (${r.crossSrc.map((s) => trunc(redactUrl(s), 60)).join(", ")}); ${cov}` };
+      if (extBoundaries.error) return { status: "fail", evidence: `external boundary probe failed (fail closed): ${clean(extBoundaries.error, 140)}` };
+      if (dialogInspect.error) return { status: "fail", evidence: `dialog inspection failed (fail closed): ${clean(dialogInspect.error, 140)}` };
+      const r = extBoundaries;
+      const urlBase = finalUrl || url;
+      const scrubUrl = (v, n = 60) => scrubBoundaryVal(v, urlBase, n);
+      const cross = r.cross_origin_iframes || [];
+      const embeds = r.app_embeds || [];
+      const handoffs = r.checkout_handoffs || [];
+      const blockedDialogs = dialogInspect.blocked || [];
+      const prot = r.protected_route || { detected: false, signals: [] };
+      const boundaryFails = [];
+      if (prot.detected) boundaryFails.push(`protected route/password gate blocks runtime audit (${prot.signals.map((s) => clean(s, 80)).join(", ")})`);
+      if (blockedDialogs.length) boundaryFails.push(`${blockedDialogs.length} blocked dialog(s): ${blockedDialogs.slice(0, 2).map((b) => clean(b.sel, 60)).join(", ")}`);
+      if (cross.length) boundaryFails.push(`${cross.length} cross-origin/third-party iframe boundary cannot be cleared by light-DOM audit (${cross.slice(0, 3).map((c) => scrubUrl(c.src, 60)).join(", ")})`);
+      if (embeds.length) boundaryFails.push(`${embeds.length} app-embed boundary cannot be cleared by light-DOM audit (${embeds.slice(0, 3).map((e) => scrubUrl(e.src, 60)).join(", ")})`);
+      if (handoffs.length) boundaryFails.push(`${handoffs.length} checkout handoff boundary cannot be cleared by light-DOM audit (${handoffs.slice(0, 3).map((h) => scrubUrl(h.target, 60)).join(", ")})`);
+      const cov = `${r.shadow_roots || 0} open shadow root(s) and ${r.same_origin_iframes || 0} same-origin iframe(s) traversed by the contrast, text, leak and focus probes`;
+      if (boundaryFails.length) return { status: "fail", evidence: `external boundary HOLD: ${boundaryFails.join("; ")}; verify external surface separately; ${cov}` };
+      if (!r.shadow_roots && !r.same_origin_iframes) return { status: "n/a", evidence: "no shadow roots, iframes, protected routes, app embeds, or checkout handoffs on the page" };
       return { status: "pass", evidence: cov };
     });
 
@@ -1718,8 +2344,87 @@ async function main() {
     for (const n of REQUIRED_SHOTS) if (!shots.includes(n) && !incomplete.some((x) => x.includes(n))) incomplete.push(`incomplete capture: ${n} missing`);
     if (cdp.listenerErrors.length) incomplete.push(`incomplete capture: ${cdp.listenerErrors.length} CDP event handler error(s): ${clean(cdp.listenerErrors[0], 80)}`);
 
-    /* ---- verdict (explicit allowlist) + report + atomic evidence publication */
+    /* ---- verdict (explicit allowlist) + gate layers + report + atomic evidence publication */
     const { verdict, holdReasons } = decideVerdict(probes, { incomplete });
+    const requiredSet = new Set(PROBES.filter(([, req]) => req).map(([n]) => n));
+    const urlBase = finalUrl || url;
+    const scrubGateUrl = (v, n = 120) => scrubBoundaryVal(v, urlBase, n);
+    const staticChecks = ["templateSlop", "leaks"];
+    const renderedChecks = ["coldLoad", "consoleCold", "keyboard", "reflow320", "zoom400", "tapTargets", "contrast", "contrastModes", "reducedMotion", "themeVariants", "resources", "textCollision", "modalEscape", "popoverOverlap", "axisTicks"];
+    const layerStatus = (names) => {
+      const sts = names.map((n) => [n, probes[n] && probes[n].status]);
+      if (sts.some(([, s]) => s === "fail")) return "fail";
+      if (sts.some(([n, s]) => !s || (s === "not_run" && requiredSet.has(n)))) return "not_run";
+      if (sts.some(([, s]) => s === "warn")) return "warn";
+      return "pass";
+    };
+    const safeProtectedRoute = {
+      detected: Boolean(extBoundaries.protected_route && extBoundaries.protected_route.detected),
+      signals: ((extBoundaries.protected_route && extBoundaries.protected_route.signals) || []).map((s) => clean(s, 140)),
+    };
+    const safeBlockedDialogs = (dialogInspect.blocked || []).map((b) => ({
+      sel: clean(b.sel, 80),
+      reason: clean(b.reason, 160),
+    }));
+    const safeDialogsInspected = (dialogInspect.inspected || []).map((d) => ({
+      sel: clean(d.sel, 80),
+      method: clean(d.method, 80),
+      controls: d.controls,
+      unlabeledCount: d.unlabeledCount,
+    }));
+    const safeCrossIframes = (extBoundaries.cross_origin_iframes || []).map((c) => ({
+      sel: clean(c.sel, 80),
+      src: scrubGateUrl(c.src, 120),
+      title: clean(c.title, 60),
+    }));
+    const safeAppEmbeds = (extBoundaries.app_embeds || []).map((e) => ({
+      sel: clean(e.sel, 80),
+      src: scrubGateUrl(e.src, 120),
+      kind: clean(e.kind, 40),
+    }));
+    const safeCheckoutHandoffs = (extBoundaries.checkout_handoffs || []).map((h) => ({
+      sel: clean(h.sel, 80),
+      target: scrubGateUrl(h.target, 120),
+      kind: clean(h.kind, 40),
+    }));
+    const extReasons = [];
+    if (safeProtectedRoute.detected) extReasons.push(clean(`protected route: ${safeProtectedRoute.signals.join(", ")}`, 160));
+    if (safeBlockedDialogs.length) extReasons.push(`blocked dialog(s): ${safeBlockedDialogs.length}`);
+    if (safeCrossIframes.length) extReasons.push(`cross-origin iframe(s): ${safeCrossIframes.length}`);
+    if (safeAppEmbeds.length) extReasons.push(`app embed(s): ${safeAppEmbeds.length}`);
+    if (safeCheckoutHandoffs.length) extReasons.push(`checkout handoff(s): ${safeCheckoutHandoffs.length}`);
+    const hasExtSurface = extReasons.length > 0 || (extBoundaries.shadow_roots || 0) > 0 || (extBoundaries.same_origin_iframes || 0) > 0;
+    const gates = {
+      static_discovery: {
+        status: layerStatus(staticChecks),
+        checks: staticChecks,
+        summary: "Static/copy/slop discovery (never clears a runtime or external-boundary row).",
+      },
+      rendered_verification: {
+        status: layerStatus(renderedChecks),
+        checks: renderedChecks,
+        dialogs_inspected: safeDialogsInspected,
+        form_semantics: { checked: formSemantics.checked || 0, counter_only: (formSemantics.counterOnly || []).length + (dialogInspect.dialogCounterLabels || []).length },
+        generic_aria: { violations: (ariaRatings.genericAria || []).length + (dialogInspect.dialogGenericAria || []).length },
+        rating_discovery: { unlabeled: (ariaRatings.ratingUnlabeled || []).length },
+        summary: "Rendered browser verification across layout, contrast, focus states, dialogs, and form semantics.",
+      },
+      external_boundary: {
+        status: extReasons.length ? "blocked" : (hasExtSurface ? "pass" : "n/a"),
+        blocked: extReasons.length > 0,
+        protected_route: safeProtectedRoute,
+        blocked_dialogs: safeBlockedDialogs,
+        iframes: {
+          same_origin: extBoundaries.same_origin_iframes || 0,
+          cross_origin: safeCrossIframes.length,
+          third_party_or_embed: safeCrossIframes,
+        },
+        app_embeds: safeAppEmbeds,
+        checkout_handoffs: safeCheckoutHandoffs,
+        shadow_roots: extBoundaries.shadow_roots || 0,
+        reasons: extReasons,
+      },
+    };
     const evidence = {
       tool: "tastecheck cdp-qa", version: TOOL_VERSION, run_id: RUN_ID, verdict, holdReasons,
       incomplete: incomplete.length > 0,
@@ -1729,7 +2434,7 @@ async function main() {
       navigation: { main_frame_load_observed: navOk, loader_id: nav.loaderId || null, note: navNote },
       browser: { product: browserVersion, found: found.via, sandbox: !sandboxOff, ...(sandboxRetry ? { sandbox_retry: true } : {}) },
       linkFetch: !args.noLinkFetch, node: process.version,
-      outDir: redactText(OUT), screenshots: shots, artifacts, probes,
+      outDir: redactText(OUT), screenshots: shots, artifacts, probes, gates,
       probe_policy: Object.fromEntries(PROBES.map(([n, req, ok]) => [n, { required: req, passing: ok }])),
       ...(dialogErrors.length ? { dialog_errors: dialogErrors.slice(0, 5).map((e) => clean(e, 80)) } : {}),
       ...(profileBlock ? { profile: profileBlock } : {}),
