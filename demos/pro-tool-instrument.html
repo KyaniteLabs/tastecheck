@@ -429,7 +429,7 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .68); }
         <span class="rack-sub">Major 10 · Minor 2 · Zero-jitter tabular</span>
       </div>
 
-      <div class="telemetry-grid" aria-label="Live telemetry readouts">
+      <div class="telemetry-grid" role="group" aria-label="Live telemetry readouts">
         <div class="readout">
           <span class="readout-lbl">Trim Gain</span>
           <output id="outGain" class="readout-val hot" for="gainSlider">+0.0<span class="unit">dB</span></output>
@@ -462,7 +462,7 @@ dialog.sheet::backdrop { background: rgb(0 0 0 / .68); }
         <input id="gainSlider" class="knurl-slider" type="range" min="0" max="36" step="0.5" value="24" aria-label="Preamp Vernier Gain in decibels">
       </div>
 
-      <div class="led-matrix-well" aria-label="4-row 16-segment LED level matrix">
+      <div class="led-matrix-well" role="group" aria-label="4-row 16-segment LED level matrix">
         <div class="led-row">
           <span class="led-ch">CH-A</span>
           <div class="led-bank" data-row="0" aria-hidden="true"></div>

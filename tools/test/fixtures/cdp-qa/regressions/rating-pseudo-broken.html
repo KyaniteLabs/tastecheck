@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rating pseudo contrast broken</title>
+<style>
+  body { margin: 0; background: #ffffff; color: #1d1b16; font: 18px/1.5 Georgia, serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem; }
+  .stars::before { content: "★★★★★"; font-size: 1.25rem; color: #d8d8d8; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Rating pseudo contrast broken</h1>
+  <div class="stars" role="img" data-rating="5" aria-label="5 out of 5 stars"></div>
+  <p>Pseudo-element review stars above have insufficient non-text contrast.</p>
+</main>
+</body>
+</html>

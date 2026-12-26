@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dialog unlabeled close fixed</title>
+<style>
+  body { margin: 0; background: #fbfaf7; color: #1d1b16; font: 18px/1.5 Georgia, serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem; }
+  h1 { font-size: 2rem; margin: 0 0 1rem; }
+  button { min-height: 44px; min-width: 44px; padding: 0 1rem; font: inherit; color: #0b5a4a; background: #fbfaf7; border: 2px solid #0b5a4a; border-radius: 4px; }
+  button:focus-visible { outline: 3px solid #0b5a4a; outline-offset: 2px; }
+  dialog { background: #fbfaf7; color: #1d1b16; border: 2px solid #1d1b16; padding: 1.5rem; max-width: 24rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dialog unlabeled close fixed</h1>
+  <p>The closed dialog below has a properly named close button.</p>
+  <button type="button" id="openBtn" aria-haspopup="dialog" aria-controls="settingsDlg">Open settings</button>
+  <dialog id="settingsDlg" aria-labelledby="dlgTitle">
+    <h2 id="dlgTitle">Settings</h2>
+    <p>Update preferences.</p>
+    <button type="button" class="close" aria-label="Close settings dialog"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" stroke="#1d1b16" stroke-width="2"/></svg></button>
+  </dialog>
+</main>
+</body>
+</html>

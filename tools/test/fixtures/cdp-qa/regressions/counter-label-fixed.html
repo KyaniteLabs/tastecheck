@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counter label fixed</title>
+<style>
+  body { margin: 0; background: #fbfaf7; color: #1d1b16; font: 18px/1.5 Georgia, serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem; }
+  label { display: block; font-weight: 700; margin-bottom: 0.25rem; }
+  .help { margin: 0 0 0.5rem; font-size: 0.95rem; color: #4a473f; }
+  textarea { width: 100%; max-width: 24rem; min-height: 6rem; font: inherit; padding: 0.5rem; border: 2px solid #1d1b16; border-radius: 4px; background: #fff; color: #1d1b16; box-sizing: border-box; }
+  textarea:focus-visible { outline: 3px solid #0b5a4a; outline-offset: 2px; }
+  .counter { margin: 0.25rem 0 0; font-size: 0.9rem; color: #4a473f; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Counter label fixed</h1>
+  <label for="bio">Short bio</label>
+  <p id="bio-help" class="help">Write a sentence or two about yourself (max 280 characters).</p>
+  <textarea id="bio" maxlength="280" aria-describedby="bio-help"></textarea>
+  <p class="counter" role="status" aria-live="polite">0 / 280</p>
+</main>
+</body>
+</html>

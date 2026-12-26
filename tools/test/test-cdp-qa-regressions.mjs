@@ -29,6 +29,15 @@ check(decideVerdict(allPass()).verdict === "SHIP", "policy: all pass ships");
 { const p = allPass(); delete p.leaks; check(decideVerdict(p).verdict === "HOLD", "policy: a missing probe HOLDs"); }
 check(decideVerdict(allPass(), { incomplete: ["incomplete capture: shot-dark.png failed"] }).verdict === "HOLD", "policy: an incomplete capture HOLDs even when every probe passed");
 check(redactUrl("https://user:pw@example.com/a?token=abc&q=1") === "https://example.com/a?token=%5Bredacted%5D&q=1", `redaction: userinfo stripped and secret query redacted (${redactUrl("https://user:pw@example.com/a?token=abc&q=1")})`);
+check(redactUrl("/checkouts/abc?token=secret&x=1", "https://shop.example.com/cart") === "/checkouts/abc?token=%5Bredacted%5D&x=1", "redaction: relative URL secret query redacted with base");
+check(redactUrl("//cdn.example.com/w?api_key=xyz&ok=1", "https://shop.example.com/") === "//cdn.example.com/w?api_key=%5Bredacted%5D&ok=1", "redaction: protocol-relative URL secret query redacted with base");
+check(redactUrl("/checkouts/abc?token=secret") === "/checkouts/abc?token=%5Bredacted%5D", "redaction: relative URL secret query redacted without base");
+check(!/MALFORMEDSECRET/.test(redactUrl("https://example.com:notaport/x?token=MALFORMEDSECRET")), "redaction: malformed http URL secret query redacted");
+check(!/MALFORMEDSECRET/.test(redactUrl("//[::invalid/x?token=MALFORMEDSECRET")), "redaction: malformed protocol-relative URL secret query redacted");
+check(!/RELSECRET/.test(redactUrl("checkout/pay?token=RELSECRET")), "redaction: relative URL without base/leading slash secret query redacted");
+check(!/p@ss|ss@/.test(redactUrl("https://user:p@ss@example.com:notaport/x?token=SEC")), "redaction: malformed http URL userinfo with @ in password stripped");
+check(!/p@ss|ss@/.test(redactUrl("//user:p@ss@[::invalid/x?token=SEC")), "redaction: malformed protocol-relative URL userinfo with @ in password stripped");
+{ const t0 = Date.now(); const nasty = "a.".repeat(25000) + "!"; redactUrl(nasty); redactText(nasty); check(Date.now() - t0 < 200, "redaction: userinfo regex stays linear on adversarial scheme-like input"); }
 check(!redactText(`see ${process.env.HOME}/x and ftp://u:p@h/x`).includes(process.env.HOME) && !/u:p@/.test(redactText("ftp://u:p@h/x")), "redaction: home path and embedded userinfo removed");
 check(!/[\u0000-\u0008]/.test(redactText("a\u0000b\u0007c")), "redaction: control characters stripped");
 const html = renderReport({ verdict: "HOLD", holdReasons: ["leaks failed"], url: "file:///x", run_id: "r1", generatedAt: "t", browser: { product: "c" }, probes: { leaks: { status: "fail", evidence: "<script>alert(1)</script>" } } }, {});
@@ -75,6 +84,16 @@ const PAIRS = [
   ["axis-ticks-broken.html", ["axisTicks"], "axis-ticks-fixed.html"],
   ["axis-ticks-uneven-broken.html", ["axisTicks"], "axis-ticks-fixed.html"],
   ["leaks-broken.html", ["leaks"], "leaks-fixed.html"],
+  // Issue #18 runtime accessibility gates
+  ["dialog-unlabeled-close-broken.html", ["modalEscape"], "dialog-unlabeled-close-fixed.html"],
+  ["protected-route-broken.html", ["shadowIframes"], "dialog-unlabeled-close-fixed.html"],
+  ["external-boundary-iframe-broken.html", ["shadowIframes"], "external-boundary-sameorigin-ok.html"],
+  ["external-boundary-blocked-dialog-broken.html", ["modalEscape", "shadowIframes"], "dialog-unlabeled-close-fixed.html"],
+  ["focus-invisible-broken.html", ["keyboard"], "focus-invisible-fixed.html"],
+  ["counter-label-broken.html", ["coldLoad"], "counter-label-fixed.html"],
+  ["rating-contrast-broken.html", ["contrast"], "rating-contrast-fixed.html"],
+  ["rating-pseudo-broken.html", ["contrast"], "rating-contrast-fixed.html"],
+  ["generic-aria-label-broken.html", ["coldLoad"], "generic-aria-label-fixed.html"],
 ];
 const names = [...new Set(PAIRS.flatMap(([b, , f]) => [b, f]))];
 const results = {};
@@ -97,6 +116,21 @@ check(/off-screen/.test(ev("modal-escape-broken.html", "modalEscape")) && /CLOSE
 check(/INTERNAL/.test(ev("leaks-broken.html", "leaks")) && /\/workspace\/gyro/.test(ev("leaks-broken.html", "leaks")) && /TODO/.test(ev("leaks-broken.html", "leaks")) && /NaN/.test(ev("leaks-broken.html", "leaks")) && /object Object/.test(ev("leaks-broken.html", "leaks")) && /pending decision/.test(ev("leaks-broken.html", "leaks")), "leak evidence names INTERNAL, container path, TODO, NaN, [object Object], pending-decision");
 check(/1\.0\d:1|1:1/.test(ev("opacity-panel-broken.html", "contrast")), "4%-opacity ancestor compounds over the opaque panel (ratio ≈ 1:1)");
 check(/component-level/.test(ev("dark-component-broken.html", "themeVariants")), "dark failure is found even though body colors never change");
+
+// Issue #18 specific evidence + gate-layer assertions
+check(/icon-only|accessible name/.test(ev("dialog-unlabeled-close-broken.html", "modalEscape")), "closed dialog inspection catches unlabeled icon-only close control");
+check(results["dialog-unlabeled-close-fixed.html"].ev && results["dialog-unlabeled-close-fixed.html"].ev.gates && results["dialog-unlabeled-close-fixed.html"].ev.gates.rendered_verification.dialogs_inspected.length >= 1, "dialog-unlabeled-close-fixed records inspected dialog in gates.rendered_verification");
+check(results["protected-route-broken.html"].ev && results["protected-route-broken.html"].ev.gates && results["protected-route-broken.html"].ev.gates.external_boundary.blocked === true && results["protected-route-broken.html"].ev.gates.external_boundary.protected_route.detected === true, "protected route sets gates.external_boundary.blocked + protected_route.detected");
+check(results["external-boundary-iframe-broken.html"].ev && results["external-boundary-iframe-broken.html"].ev.gates && results["external-boundary-iframe-broken.html"].ev.gates.external_boundary.iframes.cross_origin === 1 && results["external-boundary-iframe-broken.html"].ev.gates.external_boundary.checkout_handoffs.length === 1, "external boundary reports cross-origin iframe and checkout handoff explicitly");
+check(results["external-boundary-sameorigin-ok.html"].ev && results["external-boundary-sameorigin-ok.html"].ev.gates && results["external-boundary-sameorigin-ok.html"].ev.gates.external_boundary.blocked === false && results["external-boundary-sameorigin-ok.html"].ev.gates.external_boundary.iframes.same_origin === 1, "same-origin inspectable iframe passes external boundary gate");
+check(/blocked dialog/.test(ev("external-boundary-blocked-dialog-broken.html", "modalEscape")), "missing dialog target fails modalEscape as blocked dialog");
+check(/low-contrast\/invisible focus indicator/.test(ev("focus-invisible-broken.html", "keyboard")) && /1:1/.test(ev("focus-invisible-broken.html", "keyboard")), "focus-invisible-broken fails keyboard with computed 1:1 ratio");
+check(/counter-only label/.test(ev("counter-label-broken.html", "coldLoad")) && /aria-describedby/.test(ev("counter-label-broken.html", "coldLoad")) && /aria-live/.test(ev("counter-label-broken.html", "coldLoad")), "counter-label-broken reports precise remediation message");
+check(/rating-glyph/.test(ev("rating-contrast-broken.html", "contrast")), "rating-contrast-broken catches low-contrast star glyph");
+check(/rating-pseudo/.test(ev("rating-pseudo-broken.html", "contrast")), "rating-pseudo-broken catches low-contrast ::before star glyph");
+check(/rating\/star glyph\(s\) measured/.test(ev("rating-contrast-fixed.html", "contrast")), "rating-contrast-fixed reports measured rating glyphs");
+check(/generic <div> with aria-label/.test(ev("generic-aria-label-broken.html", "coldLoad")), "generic-aria-label-broken flags div with aria-label and no semantic role");
+check(results["generic-aria-label-fixed.html"].ev && results["generic-aria-label-fixed.html"].ev.gates && results["generic-aria-label-fixed.html"].ev.gates.static_discovery && results["generic-aria-label-fixed.html"].ev.gates.rendered_verification && results["generic-aria-label-fixed.html"].ev.gates.external_boundary, "evidence.json distinguishes static_discovery, rendered_verification, and external_boundary gates");
 
 // artifacts: report.html + digests + run id
 {

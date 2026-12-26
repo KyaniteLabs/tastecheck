@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protected route preview</title>
+<style>
+  body { margin: 0; background: #fbfaf7; color: #1d1b16; font: 18px/1.5 Georgia, serif; }
+  main { max-width: 30rem; margin: 0 auto; padding: 3rem 1rem; }
+  label { display: block; margin-bottom: 0.5rem; }
+  input { min-height: 44px; padding: 0.5rem; font: inherit; border: 2px solid #1d1b16; border-radius: 4px; background: #fff; color: #1d1b16; }
+  input:focus-visible, button:focus-visible { outline: 3px solid #0b5a4a; outline-offset: 2px; }
+  button { min-height: 44px; margin-top: 1rem; padding: 0 1rem; font: inherit; color: #fbfaf7; background: #0b5a4a; border: 2px solid #0b5a4a; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main data-password-gate="true">
+  <h1>Opening soon</h1>
+  <p>This preview is password protected. Enter store password to continue.</p>
+  <form action="/password" method="post">
+    <label for="pw">Store password</label>
+    <input id="pw" type="password" name="password">
+    <button type="submit">Enter</button>
+  </form>
+</main>
+</body>
+</html>

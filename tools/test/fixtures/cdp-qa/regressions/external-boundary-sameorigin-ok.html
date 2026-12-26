@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Same-origin iframe ok</title>
+<style>
+  body { margin: 0; background: #fbfaf7; color: #1d1b16; font: 18px/1.5 Georgia, serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem; }
+  iframe { border: 1px solid #1d1b16; width: 280px; height: 80px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Same-origin frame</h1>
+  <p>An inspectable same-origin embedded note.</p>
+  <iframe title="Embedded note" tabindex="-1" srcdoc="&lt;!doctype html&gt;&lt;html lang=&quot;en&quot;&gt;&lt;body style=&quot;font:16px sans-serif;color:#1d1b16;background:#fbfaf7;margin:8px&quot;&gt;Inside same-origin frame.&lt;/body&gt;&lt;/html&gt;"></iframe>
+</main>
+</body>
+</html>
