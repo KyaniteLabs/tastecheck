@@ -52,6 +52,81 @@ import { createElement as h } from 'react'
 
 /* @@RESONANT_FIELD@@ */
 
+/* === TOKENS:START === */
+/* Single source of truth for all Taste Roll chrome colours and the verbatim
+ * tasteroll.html rolled-column token sets. Zero hex literals live outside this
+ * block (enforced by tests/harness.test.mjs).
+ *
+ * Theme strategy (host binding + declared single-world fallback):
+ *   Chrome binds to Hermes Desktop host CSS variables (--ui-bg-chrome,
+ *   --ui-bg-sidebar, --ui-text-primary, --ui-text-secondary, --theme-primary,
+ *   --theme-foreground, --dt-ring, --dt-font-sans, --dt-font-mono) so it
+ *   follows both light and dark host themes, including all six Resonant Field
+ *   presets. Derived surfaces and borders use color-mix() inside an @supports
+ *   guard so older engines keep the static fallback palette cleanly. When host
+ *   variables are absent, chrome falls back to TasteCheck's single-world
+ *   dark-first instrument palette (gunmetal + tiger's-eye gold; WCAG AA/AAA).
+ *   See docs/DESKTOP-TASTEROLL-DESIGN.md for measured contrast ratios. */
+const TOKENS = Object.freeze({
+  chrome: Object.freeze({
+    bg: '#161513',
+    surface: '#1f1d1a',
+    raised: '#282520',
+    line: '#38342e',
+    lineStrong: '#8c8375',
+    ink: '#f2ece1',
+    muted: '#b8ae9e',
+    accent: '#e0a84b',
+    onAccent: '#1b1407',
+    frameBg: '#fff'
+  }),
+  status: Object.freeze({
+    shipBg: '#0c6b52',
+    shipInk: '#fffdf8',
+    shipEdge: '#3ec89c',
+    holdBg: '#b43a10',
+    holdInk: '#fffdf8',
+    holdEdge: '#ff7a45',
+    pendingBg: '#4b4842',
+    pendingInk: '#fffdf8',
+    warnSurface: '#2a2214',
+    warnText: '#f6d196'
+  }),
+  mark: Object.freeze({
+    bezelOuter: '#2d3133',
+    bezelInner: '#17191a',
+    bezelRim: '#8d9599',
+    iris: '#1d7d7d',
+    irisDeep: '#0c3b3d',
+    handleGold: '#c08a2e',
+    handleSheen: '#e5b960',
+    handleSeam: '#4a2e14'
+  }),
+  mask: Object.freeze({
+    keep: '#fff',
+    cut: '#000'
+  }),
+  roll: Object.freeze({
+    base: Object.freeze({ bg: '#fff', s1: '#fff', s2: '#f3f3f3', line: '#ddd', lineStrong: '#999', ink: '#111', muted: '#555', acc: '#055', onAcc: '#fff' }),
+    mode: Object.freeze({
+      light: Object.freeze({ bg: '#f6f2ea', s1: '#fffdf8', s2: '#ece5d8', line: '#d8cfbd', lineStrong: '#9c917e', ink: '#211b13', muted: '#574d3f' }),
+      dark: Object.freeze({ bg: '#17120e', s1: '#211a14', s2: '#2b231b', line: '#413528', lineStrong: '#7d6e5a', ink: '#f4ede2', muted: '#b6a690' }),
+      dual: Object.freeze({ bg: '#14100c', s1: '#1e1811', s2: '#282019', line: '#3c3126', lineStrong: '#7d6e5a', ink: '#f4ede2', muted: '#b6a690' })
+    }),
+    ref: Object.freeze({
+      mineral: Object.freeze({ accL: '#8a5c10', accD: '#e0a54c', onL: '#fffaf0', onD: '#241703' }),
+      Swiss: Object.freeze({ accL: '#2057b6', accD: '#79acff', onL: '#fffdf8', onD: '#0a1428' }),
+      brutalist: Object.freeze({ accL: '#bd3d10', accD: '#ff7a45', onL: '#fffdf8', onD: '#200b02' }),
+      folio: Object.freeze({ accL: '#97482a', accD: '#e5946c', onL: '#fffaf2', onD: '#26100a' }),
+      shipping: Object.freeze({ accL: '#0c6b52', accD: '#3ec89c', onL: '#fffdf8', onD: '#03201a' }),
+      clinical: Object.freeze({ accL: '#0d697f', accD: '#5fbcd6', onL: '#fffdf8', onD: '#041c22' }),
+      humanist: Object.freeze({ accL: '#3d6a33', accD: '#92cc86', onL: '#fffdf8', onD: '#0c1c0a' }),
+      maximalist: Object.freeze({ accL: '#ae2262', accD: '#ff79ae', onL: '#fffaf2', onD: '#260512' })
+    })
+  })
+})
+/* === TOKENS:END === */
+
 /* The Resonant Field theme is this plugin's face: its presets are the colour
  * fields Taste Roll paints columns with, and its choices teach the same learner
  * Keep/Pass does. It needs Hermes Desktop 0.23.0 or newer (themes area, theme
@@ -500,19 +575,20 @@ let taste = null
    application layer so the tokens restyle ARBITRARY user markup. Applied only
    inside rolled columns, driven by the same html[data-ref][data-vibe][data-mode]
    [data-sig] attributes. */
+const TR = TOKENS.roll
 const ROLL_CSS = `
-html[data-taste-roll]{--bg:#fff;--s1:#fff;--s2:#f3f3f3;--line:#ddd;--line-strong:#999;--ink:#111;--muted:#555;--acc:#055;--on-acc:#fff}
-html[data-taste-roll][data-mode="light"]{--bg:#f6f2ea;--s1:#fffdf8;--s2:#ece5d8;--line:#d8cfbd;--line-strong:#9c917e;--ink:#211b13;--muted:#574d3f}
-html[data-taste-roll][data-mode="dark"]{--bg:#17120e;--s1:#211a14;--s2:#2b231b;--line:#413528;--line-strong:#7d6e5a;--ink:#f4ede2;--muted:#b6a690}
-html[data-taste-roll][data-mode="dual"]{--bg:#14100c;--s1:#1e1811;--s2:#282019;--line:#3c3126;--line-strong:#7d6e5a;--ink:#f4ede2;--muted:#b6a690}
-html[data-taste-roll][data-ref="mineral"]{--acc-l:#8a5c10;--acc-d:#e0a54c;--on-l:#fffaf0;--on-d:#241703;--font:system-ui,-apple-system,"Segoe UI",sans-serif;--font-display:Georgia,"Times New Roman",serif}
-html[data-taste-roll][data-ref="Swiss"]{--acc-l:#2057b6;--acc-d:#79acff;--on-l:#fffdf8;--on-d:#0a1428;--font:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;--font-display:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif}
-html[data-taste-roll][data-ref="brutalist"]{--acc-l:#bd3d10;--acc-d:#ff7a45;--on-l:#fffdf8;--on-d:#200b02;--font:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--font-display:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-html[data-taste-roll][data-ref="folio"]{--acc-l:#97482a;--acc-d:#e5946c;--on-l:#fffaf2;--on-d:#26100a;--font:Georgia,"Times New Roman",serif;--font-display:Georgia,"Times New Roman",serif}
-html[data-taste-roll][data-ref="shipping"]{--acc-l:#0c6b52;--acc-d:#3ec89c;--on-l:#fffdf8;--on-d:#03201a;--font:system-ui,-apple-system,"Segoe UI",sans-serif;--font-display:system-ui,-apple-system,"Segoe UI",sans-serif}
-html[data-taste-roll][data-ref="clinical"]{--acc-l:#0d697f;--acc-d:#5fbcd6;--on-l:#fffdf8;--on-d:#041c22;--font:system-ui,-apple-system,"Segoe UI",sans-serif;--font-display:system-ui,-apple-system,"Segoe UI",sans-serif}
-html[data-taste-roll][data-ref="humanist"]{--acc-l:#3d6a33;--acc-d:#92cc86;--on-l:#fffdf8;--on-d:#0c1c0a;--font:system-ui,-apple-system,"Segoe UI",sans-serif;--font-display:Georgia,"Times New Roman",serif}
-html[data-taste-roll][data-ref="maximalist"]{--acc-l:#ae2262;--acc-d:#ff79ae;--on-l:#fffaf2;--on-d:#260512;--font:system-ui,-apple-system,"Segoe UI",sans-serif;--font-display:Georgia,"Times New Roman",serif}
+html[data-taste-roll]{--bg:${TR.base.bg};--s1:${TR.base.s1};--s2:${TR.base.s2};--line:${TR.base.line};--line-strong:${TR.base.lineStrong};--ink:${TR.base.ink};--muted:${TR.base.muted};--acc:${TR.base.acc};--on-acc:${TR.base.onAcc}}
+html[data-taste-roll][data-mode="light"]{--bg:${TR.mode.light.bg};--s1:${TR.mode.light.s1};--s2:${TR.mode.light.s2};--line:${TR.mode.light.line};--line-strong:${TR.mode.light.lineStrong};--ink:${TR.mode.light.ink};--muted:${TR.mode.light.muted}}
+html[data-taste-roll][data-mode="dark"]{--bg:${TR.mode.dark.bg};--s1:${TR.mode.dark.s1};--s2:${TR.mode.dark.s2};--line:${TR.mode.dark.line};--line-strong:${TR.mode.dark.lineStrong};--ink:${TR.mode.dark.ink};--muted:${TR.mode.dark.muted}}
+html[data-taste-roll][data-mode="dual"]{--bg:${TR.mode.dual.bg};--s1:${TR.mode.dual.s1};--s2:${TR.mode.dual.s2};--line:${TR.mode.dual.line};--line-strong:${TR.mode.dual.lineStrong};--ink:${TR.mode.dual.ink};--muted:${TR.mode.dual.muted}}
+html[data-taste-roll][data-ref="mineral"]{--acc-l:${TR.ref.mineral.accL};--acc-d:${TR.ref.mineral.accD};--on-l:${TR.ref.mineral.onL};--on-d:${TR.ref.mineral.onD};--font:system-ui,-apple-system,"Segoe UI",sans-serif;--font-display:Georgia,"Times New Roman",serif}
+html[data-taste-roll][data-ref="Swiss"]{--acc-l:${TR.ref.Swiss.accL};--acc-d:${TR.ref.Swiss.accD};--on-l:${TR.ref.Swiss.onL};--on-d:${TR.ref.Swiss.onD};--font:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;--font-display:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif}
+html[data-taste-roll][data-ref="brutalist"]{--acc-l:${TR.ref.brutalist.accL};--acc-d:${TR.ref.brutalist.accD};--on-l:${TR.ref.brutalist.onL};--on-d:${TR.ref.brutalist.onD};--font:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--font-display:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+html[data-taste-roll][data-ref="folio"]{--acc-l:${TR.ref.folio.accL};--acc-d:${TR.ref.folio.accD};--on-l:${TR.ref.folio.onL};--on-d:${TR.ref.folio.onD};--font:Georgia,"Times New Roman",serif;--font-display:Georgia,"Times New Roman",serif}
+html[data-taste-roll][data-ref="shipping"]{--acc-l:${TR.ref.shipping.accL};--acc-d:${TR.ref.shipping.accD};--on-l:${TR.ref.shipping.onL};--on-d:${TR.ref.shipping.onD};--font:system-ui,-apple-system,"Segoe UI",sans-serif;--font-display:system-ui,-apple-system,"Segoe UI",sans-serif}
+html[data-taste-roll][data-ref="clinical"]{--acc-l:${TR.ref.clinical.accL};--acc-d:${TR.ref.clinical.accD};--on-l:${TR.ref.clinical.onL};--on-d:${TR.ref.clinical.onD};--font:system-ui,-apple-system,"Segoe UI",sans-serif;--font-display:system-ui,-apple-system,"Segoe UI",sans-serif}
+html[data-taste-roll][data-ref="humanist"]{--acc-l:${TR.ref.humanist.accL};--acc-d:${TR.ref.humanist.accD};--on-l:${TR.ref.humanist.onL};--on-d:${TR.ref.humanist.onD};--font:system-ui,-apple-system,"Segoe UI",sans-serif;--font-display:Georgia,"Times New Roman",serif}
+html[data-taste-roll][data-ref="maximalist"]{--acc-l:${TR.ref.maximalist.accL};--acc-d:${TR.ref.maximalist.accD};--on-l:${TR.ref.maximalist.onL};--on-d:${TR.ref.maximalist.onD};--font:system-ui,-apple-system,"Segoe UI",sans-serif;--font-display:Georgia,"Times New Roman",serif}
 html[data-taste-roll][data-mode="light"]{--acc:var(--acc-l);--on-acc:var(--on-l)}
 html[data-taste-roll][data-mode="dark"]{--acc:var(--acc-d);--on-acc:var(--on-d)}
 html[data-taste-roll][data-mode="dual"]{--acc:var(--acc-d);--on-acc:var(--on-d)}
@@ -1404,6 +1480,151 @@ async function switchSurface(rel) {
 
 const PANE_ID = 'tastecheck:tasteroll'
 
+/* Scoped pane stylesheet: binds to Hermes Desktop host CSS variables with
+ * single-world fallbacks from TOKENS, supplies visible :focus-visible rings on
+ * every interactive control, and disables motion under prefers-reduced-motion. */
+const TC = TOKENS.chrome
+const TS = TOKENS.status
+const PANE_CSS = `
+.tc-tr-pane{
+  --tc-bg:var(--ui-bg-chrome,${TC.bg});
+  --tc-surface:var(--ui-bg-sidebar,${TC.surface});
+  --tc-raised:${TC.raised};
+  --tc-line:${TC.line};
+  --tc-line-strong:${TC.lineStrong};
+  --tc-ink:var(--ui-text-primary,${TC.ink});
+  --tc-muted:var(--ui-text-secondary,${TC.muted});
+  --tc-accent:var(--theme-primary,${TC.accent});
+  --tc-on-accent:var(--theme-foreground,${TC.onAccent});
+  --tc-focus:var(--dt-ring,var(--theme-primary,${TC.accent}));
+  --tc-font-sans:var(--dt-font-sans,system-ui,-apple-system,"Segoe UI",sans-serif);
+  --tc-font-mono:var(--dt-font-mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);
+  --tc-ship-bg:${TS.shipBg};
+  --tc-ship-ink:${TS.shipInk};
+  --tc-ship-edge:${TS.shipEdge};
+  --tc-hold-bg:${TS.holdBg};
+  --tc-hold-ink:${TS.holdInk};
+  --tc-hold-edge:${TS.holdEdge};
+  --tc-pending-bg:${TS.pendingBg};
+  --tc-pending-ink:${TS.pendingInk};
+  --tc-warn-surface:${TS.warnSurface};
+  --tc-warn-text:${TS.warnText};
+  background:var(--tc-bg);
+  color:var(--tc-ink);
+  font-family:var(--tc-font-sans);
+  box-sizing:border-box;
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  position:relative;
+}
+@supports (color: color-mix(in srgb, red, blue)){
+  .tc-tr-pane{
+    --tc-raised:color-mix(in srgb,var(--tc-ink) 6%,var(--tc-surface));
+    --tc-line:color-mix(in srgb,var(--tc-ink) 14%,var(--tc-bg));
+    --tc-line-strong:color-mix(in srgb,var(--tc-ink) 52%,var(--tc-bg));
+  }
+}
+.tc-tr-pane *,.tc-tr-pane *::before,.tc-tr-pane *::after{box-sizing:border-box}
+.tc-tr-pane :is(button,[tabindex="0"]):focus-visible{
+  outline:2px solid var(--tc-focus);
+  outline-offset:2px;
+}
+.tc-tr-btn{
+  transition:background-color 140ms ease,border-color 140ms ease,transform 100ms ease;
+}
+.tc-tr-btn:hover{
+  background:var(--tc-raised);
+  border-color:var(--tc-ink);
+}
+.tc-tr-btn:active{
+  transform:translateY(1px);
+}
+.tc-tr-btn-primary{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:.45rem;
+  min-height:2.75rem;
+  padding:.55rem 1.05rem;
+  border-radius:.45rem;
+  border:1px solid var(--tc-accent);
+  background:var(--tc-accent);
+  color:var(--tc-on-accent);
+  font:700 .84rem/1.1 var(--tc-font-sans);
+  letter-spacing:.01em;
+  cursor:pointer;
+}
+.tc-tr-btn-primary:hover{
+  background:var(--tc-accent);
+  border-color:var(--tc-ink);
+}
+@supports (color: color-mix(in srgb, red, blue)){
+  .tc-tr-btn-primary:hover{
+    background:color-mix(in srgb,var(--tc-accent) 90%,var(--tc-bg));
+  }
+}
+.tc-tr-btn-compact{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:.4rem;
+  min-height:2.25rem;
+  padding:.35rem .8rem;
+  border-radius:.4rem;
+  border:1px solid var(--tc-line-strong);
+  background:transparent;
+  color:var(--tc-ink);
+  font:600 .78rem/1 var(--tc-font-sans);
+  cursor:pointer;
+  white-space:nowrap;
+}
+.tc-tr-ruler-tick-ship{background:var(--tc-ship-bg);border:1px solid var(--tc-ship-edge)}
+.tc-tr-ruler-tick-hold{
+  background:repeating-linear-gradient(-45deg,var(--tc-hold-bg),var(--tc-hold-bg) 3px,var(--tc-hold-edge) 3px,var(--tc-hold-edge) 5px);
+  border:1px solid var(--tc-hold-edge);
+}
+.tc-tr-ruler-tick-pending{
+  background:transparent;
+  border:1.5px solid var(--tc-accent);
+  animation:tc-tr-pulse 1.2s ease-in-out infinite;
+}
+.tc-tr-ruler-tick-unaudited{
+  background:transparent;
+  border:1.5px dashed var(--tc-ink);
+}
+.tc-tr-ruler-tick-restored{
+  background:transparent;
+  border:1px solid var(--tc-line-strong);
+}
+.tc-tr-col-edge-hold{
+  background:repeating-linear-gradient(-45deg,var(--tc-hold-bg),var(--tc-hold-bg) 6px,var(--tc-hold-edge) 6px,var(--tc-hold-edge) 9px);
+}
+.tc-tr-spinner{
+  transform-origin:center;
+  animation:tc-tr-spin 900ms linear infinite;
+}
+@keyframes tc-tr-spin{
+  from{transform:rotate(0deg)}
+  to{transform:rotate(360deg)}
+}
+@keyframes tc-tr-pulse{
+  0%,100%{box-shadow:0 0 0 0 transparent}
+  50%{box-shadow:0 0 0 2px var(--tc-accent)}
+}
+@media (prefers-reduced-motion: reduce){
+  .tc-tr-pane,.tc-tr-pane *,.tc-tr-pane *::before,.tc-tr-pane *::after{
+    animation:none !important;
+    transition:none !important;
+    scroll-behavior:auto !important;
+  }
+}
+`
+
+function PaneStyles() {
+  return h('style', { key: 'pane-styles', dangerouslySetInnerHTML: { __html: PANE_CSS } })
+}
+
 function ColumnFrame(props) {
   /* Sandbox mirrors the built-in preview frame exactly (preview-browser-frame.ts):
      allow-forms allow-scripts, allow="fullscreen", no-referrer — opaque origin. */
@@ -1413,16 +1634,30 @@ function ColumnFrame(props) {
     allow: 'fullscreen',
     referrerPolicy: 'no-referrer',
     title: props.label,
-    style: { width: '100%', flex: '1 1 auto', border: 0, background: '#fff' }
+    style: { width: '100%', flex: '1 1 auto', border: 0, background: TOKENS.chrome.frameBg }
   })
 }
 
+const STAMP_BASE = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '.3rem',
+  padding: '.16rem .5rem',
+  borderRadius: '.3rem',
+  fontWeight: 700,
+  fontSize: '.7rem',
+  lineHeight: 1.2,
+  letterSpacing: '.06em',
+  whiteSpace: 'nowrap'
+}
 const STAMP_STYLE = {
-  SHIP: { background: '#0c6b52', color: '#fff', padding: '.1rem .45rem', borderRadius: '.35rem', fontWeight: 700, fontSize: '.72rem', letterSpacing: '.04em' },
-  HOLD: { background: '#bd3d10', color: '#fff', padding: '.1rem .45rem', borderRadius: '.35rem', fontWeight: 700, fontSize: '.72rem', letterSpacing: '.04em' },
-  PENDING: { background: '#555', color: '#fff', padding: '.1rem .45rem', borderRadius: '.35rem', fontWeight: 600, fontSize: '.72rem', letterSpacing: '.04em' },
-  /* Not a verdict: an outline, not a fill, so it never reads as SHIP or HOLD. */
-  UNAUDITED: { background: 'transparent', color: 'inherit', border: '1.5px dashed currentColor', padding: '.05rem .4rem', borderRadius: '.35rem', fontWeight: 700, fontSize: '.72rem', letterSpacing: '.04em' }
+  SHIP: { ...STAMP_BASE, background: TOKENS.status.shipBg, color: TOKENS.status.shipInk, border: `1px solid ${TOKENS.status.shipEdge}` },
+  HOLD: { ...STAMP_BASE, background: TOKENS.status.holdBg, color: TOKENS.status.holdInk, border: `1px solid ${TOKENS.status.holdEdge}`, boxShadow: `inset 3px 0 0 ${TOKENS.status.holdInk}` },
+  PENDING: { ...STAMP_BASE, background: TOKENS.status.pendingBg, color: TOKENS.status.pendingInk, border: `1px solid ${TOKENS.chrome.lineStrong}`, fontWeight: 600 },
+  /* Not a verdict: a dashed outline, not a fill, so it never reads as SHIP or HOLD. */
+  UNAUDITED: { ...STAMP_BASE, background: 'transparent', color: 'var(--tc-ink)', border: '1.5px dashed currentColor', padding: '.12rem .46rem' },
+  RESTORED: { ...STAMP_BASE, background: 'transparent', color: 'var(--tc-muted)', border: '1px solid var(--tc-line-strong)', fontWeight: 600 },
+  BASELINE: { ...STAMP_BASE, background: 'transparent', color: 'var(--tc-muted)', border: '1px solid var(--tc-line-strong)', fontWeight: 600 }
 }
 /* The stamp text for each non-verdict kind. None is a verdict word. */
 const NOT_VERDICT_LABEL = Object.freeze({ busy: 'GATE BUSY', refused: 'NOT AUDITABLE', error: 'NOT AUDITED' })
@@ -1433,6 +1668,169 @@ const NOT_VERDICT_NOTE = Object.freeze({
 })
 /* Visually hidden but read by screen readers (the pane's one live region). */
 const SR_ONLY = { position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 }
+
+/* ---- brand mark & functional UI glyphs -----------------------------------
+ * TasteCheckMark: compact geometric echo of the approved tiger's-eye loupe
+ * (gunmetal bezel + iris aperture arcs + honey-gold handle bar; no pupil, no
+ * tiger stripes, no sparkles). Decorative inside the wordmark lockup. */
+function TasteCheckMark(props) {
+  const M = TOKENS.mark
+  const size = (props && props.size) || '1.75rem'
+  return h('svg', {
+    'aria-hidden': 'true', focusable: 'false', viewBox: '0 0 32 32', width: size, height: size,
+    style: { display: 'block', flex: '0 0 auto' }
+  },
+  h('line', { key: 'h', x1: 19.5, y1: 19.5, x2: 28, y2: 28, stroke: M.handleGold, strokeWidth: 5, strokeLinecap: 'round' }),
+  h('line', { key: 'hs', x1: 20.5, y1: 18.8, x2: 27.5, y2: 25.8, stroke: M.handleSheen, strokeWidth: 1.4, strokeLinecap: 'round' }),
+  h('line', { key: 'hc', x1: 18.5, y1: 18.5, x2: 21, y2: 21, stroke: M.bezelRim, strokeWidth: 5.4, strokeLinecap: 'butt' }),
+  h('circle', { key: 'bo', cx: 13.5, cy: 13.5, r: 9.8, fill: M.bezelOuter, stroke: M.bezelRim, strokeWidth: 1.2 }),
+  h('circle', { key: 'bi', cx: 13.5, cy: 13.5, r: 7.4, fill: M.irisDeep, stroke: M.bezelInner, strokeWidth: 1 }),
+  h('path', { key: 'a1', d: 'M13.5 6.8 A6.7 6.7 0 0 1 19.4 10.3 L15.5 11.4 Z', fill: M.iris }),
+  h('path', { key: 'a2', d: 'M20.2 13.5 A6.7 6.7 0 0 1 16.7 19.4 L15.6 15.5 Z', fill: M.iris }),
+  h('path', { key: 'a3', d: 'M13.5 20.2 A6.7 6.7 0 0 1 7.6 16.7 L11.5 15.6 Z', fill: M.iris }),
+  h('path', { key: 'a4', d: 'M6.8 13.5 A6.7 6.7 0 0 1 10.3 7.6 L11.4 11.5 Z', fill: M.iris }),
+  h('circle', { key: 'center', cx: 13.5, cy: 13.5, r: 2.3, fill: M.bezelInner, stroke: M.handleGold, strokeWidth: 0.9 }))
+}
+
+/* Inline geometric stamp icons: verdicts never rely on colour or font loading. */
+function StampGlyph(props) {
+  const kind = props.kind
+  const base = {
+    'aria-hidden': 'true', focusable: 'false', viewBox: '0 0 12 12', width: '0.75rem', height: '0.75rem',
+    fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round',
+    style: { display: 'block', flex: '0 0 auto' }
+  }
+  if (kind === GATE.SHIP) {
+    return h('svg', base, h('path', { key: 'c', d: 'M2.2 6.3 4.8 8.9 9.8 3.2' }))
+  }
+  if (kind === GATE.HOLD) {
+    return h('svg', base, h('path', { key: 'x1', d: 'M3 3l6 6' }), h('path', { key: 'x2', d: 'M9 3l-6 6' }))
+  }
+  if (kind === GATE.PENDING) {
+    return h('svg', { ...base, className: 'tc-tr-spinner' },
+      h('path', { key: 'arc', d: 'M6 1.5a4.5 4.5 0 1 1-4.2 2.9' }))
+  }
+  if (kind === GATE.UNAUDITED) {
+    return h('svg', base,
+      h('path', { key: 'bar', d: 'M6 2.5v4' }),
+      h('circle', { key: 'dot', cx: 6, cy: 9.2, r: 0.6, fill: 'currentColor', stroke: 'none' }))
+  }
+  return h('svg', base, h('path', { key: 'd', d: 'M2.5 6h7' }))
+}
+
+/* Signature visual for the initial / first-roll workspace: a calm vector
+ * schematic showing the unchanged anchor page dealt into rolled variations
+ * and checked by the gate slot. No fake screenshots, no decorative gradients. */
+function FirstRollSchematic() {
+  return h('svg', {
+    'aria-hidden': 'true', focusable: 'false', viewBox: '0 0 320 96', width: '320', height: '96',
+    style: { display: 'block', maxWidth: '100%', height: 'auto' }
+  },
+  /* Baseline sheet */
+  h('rect', { key: 'b', x: 10, y: 14, width: 72, height: 68, rx: 4, fill: 'none', stroke: 'var(--tc-line-strong)', strokeWidth: 1.5 }),
+  h('line', { key: 'bh', x1: 18, y1: 26, x2: 52, y2: 26, stroke: 'var(--tc-line-strong)', strokeWidth: 2 }),
+  h('line', { key: 'bl1', x1: 18, y1: 38, x2: 72, y2: 38, stroke: 'var(--tc-line)', strokeWidth: 1.5 }),
+  h('line', { key: 'bl2', x1: 18, y1: 46, x2: 64, y2: 46, stroke: 'var(--tc-line)', strokeWidth: 1.5 }),
+  h('rect', { key: 'btag', x: 18, y: 60, width: 34, height: 12, rx: 2, fill: 'none', stroke: 'var(--tc-line-strong)', strokeWidth: 1 }),
+  /* Connector arrow 1 */
+  h('path', { key: 'ar1', d: 'M92 48h18m-5-5 5 5-5 5', fill: 'none', stroke: 'var(--tc-accent)', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+  /* Roll sheet 1 (SHIP shape) */
+  h('rect', { key: 'r1', x: 120, y: 10, width: 78, height: 76, rx: 4, fill: 'none', stroke: 'var(--tc-ship-edge)', strokeWidth: 1.5 }),
+  h('rect', { key: 'r1top', x: 120, y: 10, width: 78, height: 6, rx: 2, fill: 'var(--tc-ship-bg)' }),
+  h('rect', { key: 'r1st', x: 128, y: 24, width: 28, height: 10, rx: 2, fill: 'var(--tc-ship-bg)' }),
+  h('line', { key: 'r1l1', x1: 128, y1: 44, x2: 186, y2: 44, stroke: 'var(--tc-line-strong)', strokeWidth: 2 }),
+  h('line', { key: 'r1l2', x1: 128, y1: 54, x2: 178, y2: 54, stroke: 'var(--tc-line)', strokeWidth: 1.5 }),
+  h('line', { key: 'r1l3', x1: 128, y1: 62, x2: 168, y2: 62, stroke: 'var(--tc-line)', strokeWidth: 1.5 }),
+  /* Roll sheet 2 (HOLD shape) */
+  h('rect', { key: 'r2', x: 210, y: 10, width: 78, height: 76, rx: 4, fill: 'none', stroke: 'var(--tc-hold-edge)', strokeWidth: 1.5, strokeDasharray: '4 2' }),
+  h('rect', { key: 'r2top', x: 210, y: 10, width: 78, height: 6, rx: 2, fill: 'var(--tc-hold-bg)' }),
+  h('rect', { key: 'r2st', x: 218, y: 24, width: 28, height: 10, rx: 2, fill: 'var(--tc-hold-bg)' }),
+  h('line', { key: 'r2l1', x1: 218, y1: 44, x2: 276, y2: 44, stroke: 'var(--tc-line-strong)', strokeWidth: 2 }),
+  h('line', { key: 'r2l2', x1: 218, y1: 54, x2: 268, y2: 54, stroke: 'var(--tc-line)', strokeWidth: 1.5 }),
+  h('line', { key: 'r2l3', x1: 218, y1: 62, x2: 256, y2: 62, stroke: 'var(--tc-line)', strokeWidth: 1.5 }),
+  /* Measurement baseline rule */
+  h('line', { key: 'rule', x1: 10, y1: 92, x2: 288, y2: 92, stroke: 'var(--tc-line)', strokeWidth: 1 }),
+  h('circle', { key: 'pip', cx: 304, cy: 48, r: 6, fill: 'none', stroke: 'var(--tc-accent)', strokeWidth: 1.5, strokeDasharray: '2 2' }))
+}
+
+/* Signature visual in active workspace: compact gate ruler showing every
+ * column slot by shape, pattern and border (never colour alone). */
+function RollRuler(props) {
+  const cols = props.columns || []
+  const ticks = [
+    h('span', {
+      key: 'base',
+      title: 'Baseline: unchanged page',
+      style: { display: 'inline-block', width: '6px', height: '14px', borderRadius: '2px', border: '1px solid var(--tc-line-strong)', background: 'transparent', marginRight: '3px' }
+    })
+  ]
+  cols.forEach((col, i) => {
+    const g = gateOf(col)
+    let cls = 'tc-tr-ruler-tick-pending'
+    let height = '14px'
+    let label = `Roll ${i + 1}: auditing`
+    if (g === GATE.SHIP) { cls = 'tc-tr-ruler-tick-ship'; height = '18px'; label = `Roll ${i + 1}: SHIP` }
+    else if (g === GATE.HOLD) { cls = 'tc-tr-ruler-tick-hold'; height = '12px'; label = `Roll ${i + 1}: HOLD` }
+    else if (g === GATE.UNAUDITED) { cls = 'tc-tr-ruler-tick-unaudited'; height = '10px'; label = `Roll ${i + 1}: ${NOT_VERDICT_LABEL[col.kind] || NOT_VERDICT_LABEL.error}` }
+    else if (g === GATE.RESTORED) { cls = 'tc-tr-ruler-tick-restored'; height = '10px'; label = `Roll ${i + 1}: restored (not audited)` }
+    ticks.push(h('span', {
+      key: `t-${col.seed}-${i}`,
+      className: cls,
+      title: label,
+      style: { display: 'inline-block', width: '10px', height, borderRadius: '2px' }
+    }))
+  })
+  return h('div', {
+    'aria-hidden': 'true',
+    style: {
+      display: 'inline-flex',
+      alignItems: 'flex-end',
+      gap: '4px',
+      padding: '2px 6px',
+      borderRadius: '.35rem',
+      border: '1px solid var(--tc-line)',
+      background: 'var(--tc-surface)',
+      minHeight: '24px'
+    }
+  }, ticks)
+}
+
+/* Plain-language result summary directly above the comparison columns. */
+function resultSummary(cols) {
+  const list = Array.isArray(cols) ? cols : []
+  let ship = 0, hold = 0, pending = 0, unaudited = 0, restored = 0
+  for (const col of list) {
+    const g = gateOf(col)
+    if (g === GATE.SHIP) ship++
+    else if (g === GATE.HOLD) hold++
+    else if (g === GATE.UNAUDITED) unaudited++
+    else if (g === GATE.RESTORED) restored++
+    else pending++
+  }
+  const n = list.length
+  const parts = [`${ship} shipped`, `${hold} held`]
+  if (pending) parts.push(`${pending} auditing`)
+  if (unaudited) parts.push(`${unaudited} not audited`)
+  if (restored) parts.push(`${restored} restored (not audited)`)
+  return `${n} roll${n === 1 ? '' : 's'} compared — ${parts.join(', ')}.`
+}
+
+function BrandLockup(props) {
+  const action = props && props.action
+  return h('div', {
+    key: 'brand-row',
+    style: { display: 'flex', gap: '.7rem', alignItems: 'center', flexWrap: 'wrap' }
+  },
+  h(TasteCheckMark, { key: 'mark', size: '1.85rem' }),
+  h('div', { key: 'wordmark', style: { display: 'flex', flexDirection: 'column', gap: '.1rem', minWidth: 0, flex: '1 1 14rem' } },
+    h('div', { key: 'title-line', style: { display: 'flex', gap: '.45rem', alignItems: 'baseline', flexWrap: 'wrap' } },
+      h('strong', { style: { fontSize: '.92rem', letterSpacing: '.01em', color: 'var(--tc-ink)' } }, 'TasteCheck'),
+      h('span', { 'aria-hidden': 'true', style: { color: 'var(--tc-muted)', fontSize: '.82rem' } }, '/'),
+      h('span', { style: { fontSize: '.9rem', fontWeight: 600, color: 'var(--tc-accent)' } }, 'Taste Roll')),
+    h('span', { style: { fontSize: '.76rem', color: 'var(--tc-muted)', lineHeight: 1.35 } },
+      'Side-by-side design rolls, checked before you ship.')),
+  action || null)
+}
 
 /* ---- glyphs ---------------------------------------------------------------
  * The composer row is all 14px single-colour line icons (codicons). The Taste
@@ -1448,9 +1846,9 @@ function RollGlyph() {
    * left, so the back two are masked by everything in front of them. */
   const card = { x: 5, y: 2, width: 6, height: 10, rx: 1.25 }
   const turn = (deg) => `rotate(${deg} 8 14.5)`
-  const knock = (deg) => h('rect', { ...card, key: deg, transform: turn(deg), fill: '#000', stroke: '#000', strokeWidth: 2.4 })
+  const knock = (deg) => h('rect', { ...card, key: deg, transform: turn(deg), fill: TOKENS.mask.cut, stroke: TOKENS.mask.cut, strokeWidth: 2.4 })
   const mask = (id, degs) => h('mask', { id, key: id },
-    h('rect', { width: 16, height: 16, fill: '#fff', stroke: 'none' }), ...degs.map(knock))
+    h('rect', { width: 16, height: 16, fill: TOKENS.mask.keep, stroke: 'none' }), ...degs.map(knock))
   return h('svg', {
     'aria-hidden': 'true', focusable: 'false', viewBox: '0 0 16 16', width: '0.875rem', height: '0.875rem',
     fill: 'none', stroke: 'currentColor', strokeWidth: 1, strokeLinejoin: 'round',
@@ -1511,9 +1909,9 @@ const FEEDBACK_BTN = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: '.3rem',
-  border: '1px solid var(--line-strong, #999)',
+  border: '1px solid var(--tc-line-strong)',
   background: 'transparent',
-  color: 'inherit',
+  color: 'var(--tc-ink)',
   borderRadius: '.4rem',
   padding: '.2rem .75rem',
   minHeight: '2.75rem',
@@ -1524,7 +1922,7 @@ const FEEDBACK_BTN = {
   cursor: 'pointer'
 }
 /* Pressed reads by shape, not just a theme tint: a 2px current-colour border, bold label and a filled glyph. */
-const PRESSED = { background: 'var(--s2, #e9e9e9)', border: '2px solid currentColor', fontWeight: 700 }
+const PRESSED = { background: 'var(--tc-raised)', border: '2px solid currentColor', fontWeight: 700 }
 const CHIP = { ...FEEDBACK_BTN, fontWeight: 500, padding: '.1rem .7rem', minHeight: '2.75rem', fontSize: '.8rem', borderStyle: 'dashed' }
 
 function FeedbackRow(props) {
@@ -1533,32 +1931,32 @@ function FeedbackRow(props) {
   const passed = col.rating === 0
   const kids = [
     h('button', {
-      key: 'keep', type: 'button', 'aria-pressed': kept,
+      key: 'keep', type: 'button', className: 'tc-tr-btn', 'aria-pressed': kept,
       'aria-label': `Keep roll ${index + 1}: more like this`,
       style: kept ? { ...FEEDBACK_BTN, ...PRESSED } : FEEDBACK_BTN,
       onClick: (e) => { e.preventDefault(); rateColumn(col, 1) }
     }, h(Glyph, { name: kept ? 'thumbsup-filled' : 'thumbsup' }), kept ? 'Kept' : 'Keep'),
     h('button', {
-      key: 'pass', type: 'button', 'aria-pressed': passed,
+      key: 'pass', type: 'button', className: 'tc-tr-btn', 'aria-pressed': passed,
       'aria-label': `Pass on roll ${index + 1}: less like this`,
       style: passed ? { ...FEEDBACK_BTN, ...PRESSED } : FEEDBACK_BTN,
       onClick: (e) => { e.preventDefault(); rateColumn(col, 0) }
     }, h(Glyph, { name: passed ? 'thumbsdown-filled' : 'thumbsdown' }), passed ? 'Passed' : 'Pass')
   ]
   if ((kept || passed) && !col.reason) {
-    kids.push(h('span', { key: 'why', style: { fontSize: '.78rem' } }, kept ? 'What made it?' : 'What was off?'))
+    kids.push(h('span', { key: 'why', style: { fontSize: '.78rem', color: 'var(--tc-muted)' } }, kept ? 'What made it?' : 'What was off?'))
     REASONS.forEach((r) => kids.push(h('button', {
-      key: `r-${r.id}`, type: 'button',
+      key: `r-${r.id}`, type: 'button', className: 'tc-tr-btn',
       'aria-label': `${kept ? 'Kept' : 'Passed'} mostly for the ${r.label.toLowerCase()}`,
       style: CHIP,
       onClick: (e) => { e.preventDefault(); aimColumn(col, r.id) }
     }, r.label)))
   } else if (col.reason) {
     const r = REASONS.find((x) => x.id === col.reason)
-    kids.push(h('span', { key: 'why', style: { fontSize: '.78rem' } },
+    kids.push(h('span', { key: 'why', style: { fontSize: '.78rem', color: 'var(--tc-muted)' } },
       `${kept ? 'Kept' : 'Passed'} for the ${r ? r.label.toLowerCase() : 'look'} — noted.`))
   }
-  return h('div', { role: 'group', 'aria-label': `Feedback on roll ${index + 1}`, style: { display: 'flex', gap: '.35rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '.35rem' } }, kids)
+  return h('div', { role: 'group', 'aria-label': `Feedback on roll ${index + 1}`, style: { display: 'flex', gap: '.35rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '.4rem' } }, kids)
 }
 
 function LearningStrip() {
@@ -1575,11 +1973,19 @@ function LearningStrip() {
   const text = st.ratings || st.theme || st.looks
     ? `Learning from ${st.ratings} rating${st.ratings === 1 ? '' : 's'}${themeNote}${lookNote} · kept: tuned rolls ${pct(st.learned)}, random rolls ${pct(st.random)}${leaning.length ? ` · leaning ${leaning.join(' / ')}` : ''}`
     : 'Keep or pass each roll and the next ones lean your way. One roll in ten stays random to check it is working.'
-  return h('div', { style: { display: 'flex', gap: '.6rem', alignItems: 'center', flexWrap: 'wrap', padding: '.3rem .8rem', fontSize: '.72rem', borderBottom: '1px solid var(--line, #ddd)' } },
+  return h('div', {
+    style: {
+      display: 'flex', gap: '.6rem', alignItems: 'center', flexWrap: 'wrap',
+      padding: '.35rem .9rem', fontSize: '.74rem', color: 'var(--tc-muted)',
+      background: 'var(--tc-surface)', borderBottom: '1px solid var(--tc-line)'
+    }
+  },
     h('span', null, text),
     st.ratings || st.theme || st.looks
       ? h('button', {
           type: 'button',
+          className: 'tc-tr-btn',
+          'aria-label': 'Reset taste learning history',
           style: { ...CHIP, marginLeft: 'auto', borderStyle: 'solid' },
           onClick: (e) => {
             e.preventDefault()
@@ -1593,124 +1999,319 @@ function LearningStrip() {
       : null)
 }
 
+const COLUMN_HEADER_MIN_HEIGHT = '10.25rem'
+
 function ColumnHeader(props) {
   const { col, index } = props
-  const kids = [
-    h('div', { key: 'title', style: { display: 'flex', gap: '.45rem', alignItems: 'baseline', flexWrap: 'wrap' } },
-      h('span', null, `Roll ${index + 1} · s${col.seed}`),
-      h('span', { style: {} }, `${col.roll.ref} · ${col.roll.vibe} · ${col.roll.mode} · ${col.roll.sig}${col.roll.field ? ` · ${fieldLabel(col.roll.field)} colours` : ''}`))
-  ]
   const gate = gateOf(col)
+  const edgeStyle = gate === GATE.SHIP
+    ? { height: '4px', background: 'var(--tc-ship-edge)' }
+    : gate === GATE.HOLD
+      ? { height: '4px' }
+      : gate === GATE.UNAUDITED
+        ? { height: '3px', borderTop: '2px dashed var(--tc-ink)' }
+        : gate === GATE.RESTORED
+          ? { height: '2px', background: 'var(--tc-line-strong)' }
+          : { height: '3px', background: 'var(--tc-accent)' }
+  const kids = [
+    h('div', {
+      key: 'title',
+      style: { display: 'flex', flexDirection: 'column', gap: '.15rem' }
+    },
+      h('span', { style: { fontFamily: 'var(--tc-font-mono)', fontSize: '.76rem', color: 'var(--tc-ink)', fontWeight: 700 } }, `Roll ${index + 1} · s${col.seed}`),
+      h('span', { style: { fontSize: '.73rem', color: 'var(--tc-muted)', fontWeight: 500, lineHeight: 1.3 } }, `${col.roll.ref} · ${col.roll.vibe} · ${col.roll.mode} · ${col.roll.sig}${col.roll.field ? ` · ${fieldLabel(col.roll.field)} colours` : ''}`))
+  ]
   /* No live region here: the pane's one live region announces the column that
    * changed, so a re-render never re-reads every stamp. */
-  const row = (align, ...parts) => h('div', { key: 'stamp', style: { display: 'flex', gap: '.45rem', alignItems: align, marginTop: '.15rem', flexWrap: 'wrap' } }, ...parts)
-  const note = (text) => h('span', { style: { fontSize: '.78rem' } }, text)
+  const row = (align, ...parts) => h('div', { key: 'stamp', style: { display: 'flex', gap: '.45rem', alignItems: align, marginTop: '.35rem', flexWrap: 'wrap' } }, ...parts)
+  const note = (text, color) => h('span', { style: { fontSize: '.75rem', lineHeight: 1.35, color: color || 'var(--tc-muted)', fontWeight: 500, minWidth: 0, flex: '1 1 9rem' } }, text)
   if (gate === GATE.SHIP) {
-    kids.push(row('center', h('span', { style: STAMP_STYLE.SHIP }, 'SHIP'), note('gate passed')))
+    kids.push(row('center',
+      h('span', { style: STAMP_STYLE.SHIP }, h(StampGlyph, { kind: GATE.SHIP }), 'SHIP'),
+      note('gate passed', 'var(--tc-ink)')))
   } else if (gate === GATE.HOLD) {
-    kids.push(row('baseline', h('span', { style: STAMP_STYLE.HOLD }, 'HOLD'),
-      note((col.reasons || []).slice(0, 2).join(' · ') || 'held')))
+    kids.push(row('center',
+      h('span', { style: STAMP_STYLE.HOLD }, h(StampGlyph, { kind: GATE.HOLD }), 'HOLD'),
+      note((col.reasons || []).slice(0, 2).join(' · ') || 'held', 'var(--tc-ink)')))
   } else if (gate === GATE.UNAUDITED) {
     const why = (col.reasons || []).slice(0, 2).join(' · ')
+    const fallbackNote = NOT_VERDICT_NOTE[col.kind] || NOT_VERDICT_NOTE.error
     kids.push(row('center',
-      h('span', { style: STAMP_STYLE.UNAUDITED }, NOT_VERDICT_LABEL[col.kind] || NOT_VERDICT_LABEL.error),
-      note(`${NOT_VERDICT_NOTE[col.kind] || NOT_VERDICT_NOTE.error}${why ? `: ${why}` : ''}`),
+      h('span', { style: STAMP_STYLE.UNAUDITED }, h(StampGlyph, { kind: GATE.UNAUDITED }), NOT_VERDICT_LABEL[col.kind] || NOT_VERDICT_LABEL.error),
       h('button', {
-        key: 'retry', type: 'button',
+        key: 'retry', type: 'button', className: 'tc-tr-btn',
         'aria-label': `Retry the gate on roll ${index + 1}`,
-        style: { ...FEEDBACK_BTN, borderStyle: 'solid' },
+        style: { ...FEEDBACK_BTN, borderStyle: 'solid', marginLeft: 'auto', minHeight: '2rem', padding: '.2rem .65rem' },
         onClick: (e) => { e.preventDefault(); retryColumn(col) }
       }, h(Glyph, { name: 'refresh' }), 'Retry')))
+    kids.push(h('span', { key: 'why', style: { fontSize: '.74rem', lineHeight: 1.35, color: 'var(--tc-ink)', fontWeight: 500, marginTop: '.2rem' } },
+      why || fallbackNote))
   } else if (gate === GATE.RESTORED) {
-    kids.push(row('center', h('span', { style: STAMP_STYLE.PENDING }, 'GATE —'),
+    kids.push(row('center',
+      h('span', { style: STAMP_STYLE.RESTORED }, h(StampGlyph, { kind: GATE.RESTORED }), 'GATE —'),
       note('not audited this session (click Taste Roll to re-roll + gate)')))
   } else {
     /* PENDING — and, fail closed, any unknown gate value: never a SHIP stamp. */
-    kids.push(row('center', h('span', { style: STAMP_STYLE.PENDING }, 'GATE…'),
-      note(waiting.has(col) ? 'waiting for the gate (one audit runs at a time)' : 'auditing this column')))
+    kids.push(row('center',
+      h('span', { style: STAMP_STYLE.PENDING }, h(StampGlyph, { kind: GATE.PENDING }), 'GATE…'),
+      note(waiting.has(col) ? 'waiting for the gate (one audit runs at a time)' : 'auditing this column', 'var(--tc-ink)')))
   }
-  kids.push(h(FeedbackRow, { key: 'feedback', col, index }))
-  return h('div', { style: { padding: '.45rem .7rem', fontSize: '.78rem', fontWeight: 600, borderBottom: '1px solid var(--line, #ddd)' } }, kids)
+  kids.push(h('div', { key: 'feedback-wrap', style: { marginTop: 'auto', paddingTop: '.35rem' } },
+    h(FeedbackRow, { key: 'feedback', col, index })))
+  return h('div', { style: { background: 'var(--tc-surface)', borderBottom: '1px solid var(--tc-line)', flex: '0 0 auto', display: 'flex', flexDirection: 'column' } },
+    h('div', { 'aria-hidden': 'true', className: gate === GATE.HOLD ? 'tc-tr-col-edge-hold' : undefined, style: edgeStyle }),
+    h('div', { style: { padding: '.55rem .75rem .6rem', fontSize: '.78rem', fontWeight: 600, minHeight: COLUMN_HEADER_MIN_HEIGHT, display: 'flex', flexDirection: 'column' } }, kids))
 }
 
 function SurfacePicker(props) {
   /* R3 explicit handoff: shown only when the host has NO active-file seam and
    * the user hasn't named a surface — tap a file to roll THAT page. */
   const { files, current } = props
-  const kids = [h('span', { key: 'lbl', style: {} }, 'Not your page? Roll a specific file instead:')]
+  const kids = [h('span', { key: 'lbl', style: { color: 'var(--tc-muted)' } }, 'Not your page? Roll a specific file instead:')]
   files.slice(0, 10).forEach((rel) => {
+    const active = rel === current
     kids.push(h('button', {
       key: rel,
       type: 'button',
+      className: 'tc-tr-btn',
       'aria-label': `Roll ${rel}`,
-      'aria-pressed': rel === current,
+      'aria-pressed': active,
       onClick: (e) => { e.preventDefault(); void switchSurface(rel) },
       style: {
-        border: '1px solid var(--line, #ddd)',
-        background: rel === current ? 'var(--s2, #eee)' : 'transparent',
-        color: 'inherit',
+        border: active ? '1.5px solid var(--tc-accent)' : '1px solid var(--tc-line-strong)',
+        background: active ? 'var(--tc-raised)' : 'transparent',
+        color: 'var(--tc-ink)',
         borderRadius: '.35rem',
-        padding: '.05rem .4rem',
+        padding: '.22rem .6rem',
+        minHeight: '2rem',
         font: 'inherit',
         fontSize: '.72rem',
+        fontWeight: active ? 700 : 500,
         cursor: 'pointer'
       }
     }, rel))
   })
   return h('div', {
+    role: 'group',
+    'aria-label': 'Choose workspace HTML surface',
     style: {
       display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center',
-      padding: '.25rem .8rem .35rem', fontSize: '.72rem',
-      borderBottom: '1px solid var(--line, #ddd)'
+      padding: '.35rem .9rem .4rem', fontSize: '.72rem',
+      background: 'var(--tc-surface)', borderBottom: '1px solid var(--tc-line)'
     }
   }, kids)
 }
 
+function renderEmptyWorkspace() {
+  return h('div', { className: 'tc-tr-pane', role: 'region', 'aria-label': 'Taste Roll workspace' },
+    h('div', {
+      key: 'header',
+      style: { padding: '.75rem .9rem', borderBottom: '1px solid var(--tc-line)', background: 'var(--tc-surface)' }
+    },
+    h(BrandLockup, {
+      action: h('button', {
+        key: 'roll-top', type: 'button', className: 'tc-tr-btn tc-tr-btn-compact',
+        'aria-label': 'Roll my page in Taste Roll',
+        onClick: (e) => { e.preventDefault(); void runRoll() }
+      }, h(RollGlyph), 'Roll my page')
+    })),
+    h('div', {
+      key: 'body',
+      style: {
+        flex: '1 1 auto', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        padding: '1.75rem 1.25rem', overflowY: 'auto'
+      }
+    },
+    h('div', {
+      style: {
+        maxWidth: '33rem', width: '100%', padding: '1.5rem 1.4rem',
+        background: 'var(--tc-surface)', border: '1px solid var(--tc-line-strong)',
+        borderRadius: '.65rem', display: 'flex', flexDirection: 'column', gap: '1rem'
+      }
+    },
+    h(FirstRollSchematic, { key: 'schematic' }),
+    h('div', { key: 'copy', style: { display: 'flex', flexDirection: 'column', gap: '.4rem' } },
+      h('h2', { style: { margin: 0, fontSize: '1.1rem', lineHeight: 1.25, color: 'var(--tc-ink)', fontWeight: 700 } },
+        'Compare restyled rolls before you ship.'),
+      h('p', { style: { margin: 0, fontSize: '.84rem', lineHeight: 1.5, color: 'var(--tc-muted)' } },
+        'Taste Roll — click “Taste Roll” above the composer or Roll my page below to deal your unchanged HTML beside a sandboxed restyle. Every rolled column is checked by the browser gate and stamped SHIP or HOLD with its reasons.')),
+    h('div', { key: 'actions', style: { display: 'flex', gap: '.75rem', alignItems: 'center', flexWrap: 'wrap' } },
+      h('button', {
+        key: 'cta', type: 'button', className: 'tc-tr-btn tc-tr-btn-primary',
+        'aria-label': 'Roll my page: start first Taste Roll comparison',
+        onClick: (e) => { e.preventDefault(); void runRoll() }
+      }, h(RollGlyph), 'Roll my page'),
+      h('span', { style: { fontSize: '.76rem', color: 'var(--tc-muted)' } }, 'or press ⌘K → Taste Roll')),
+    h('div', {
+      key: 'foot',
+      style: {
+        paddingTop: '.75rem', borderTop: '1px solid var(--tc-line)',
+        fontSize: '.72rem', color: 'var(--tc-muted)', fontFamily: 'var(--tc-font-mono)'
+      }
+    }, 'local workspace · sandboxed preview frames · fail-closed gate'))),
+    PaneStyles())
+}
+
+function RefreshGlyph() {
+  return h('svg', {
+    'aria-hidden': 'true', focusable: 'false', viewBox: '0 0 12 12', width: '0.78rem', height: '0.78rem',
+    fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round',
+    style: { display: 'block', flex: '0 0 auto' }
+  },
+  h('path', { key: 'arc', d: 'M10 6a4 4 0 1 1-1.15-2.83' }),
+  h('path', { key: 'arr', d: 'M10 2v2.4H7.6' }))
+}
+
+function renderNoHtmlWorkspace(cur) {
+  return h('div', { className: 'tc-tr-pane', role: 'region', 'aria-label': 'Taste Roll workspace — no HTML page found' },
+    h('div', {
+      key: 'header',
+      style: { padding: '.75rem .9rem', borderBottom: '1px solid var(--tc-line)', background: 'var(--tc-surface)' }
+    },
+    h(BrandLockup, null)),
+    h('div', {
+      key: 'body',
+      style: {
+        flex: '1 1 auto', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        padding: '1.75rem 1.25rem', overflowY: 'auto'
+      }
+    },
+    h('div', {
+      style: {
+        maxWidth: '30rem', width: '100%', padding: '1.4rem',
+        background: 'var(--tc-surface)', border: '1.5px dashed var(--tc-line-strong)',
+        borderRadius: '.65rem', display: 'flex', flexDirection: 'column', gap: '.9rem'
+      }
+    },
+    h('div', { key: 'badge-row', style: { display: 'flex', gap: '.5rem', alignItems: 'center' } },
+      h('span', { style: STAMP_STYLE.UNAUDITED }, h(StampGlyph, { kind: GATE.UNAUDITED }), 'NO PAGE'),
+      h('span', { style: { fontSize: '.74rem', color: 'var(--tc-muted)' } }, 'Waiting for a project HTML file')),
+    h('h2', { style: { margin: 0, fontSize: '1.05rem', lineHeight: 1.25, color: 'var(--tc-ink)', fontWeight: 700 } },
+      'No HTML page in this workspace'),
+    h('p', { style: { margin: 0, fontSize: '.84rem', lineHeight: 1.5, color: 'var(--tc-ink)' } }, cur.noHtml.message),
+    h('ol', {
+      style: { margin: 0, paddingLeft: '1.25rem', display: 'flex', flexDirection: 'column', gap: '.3rem', fontSize: '.8rem', lineHeight: 1.45, color: 'var(--tc-muted)' }
+    },
+    h('li', { key: '1' }, 'Open a project folder that contains an .html or .htm file.'),
+    h('li', { key: '2' }, 'Keep your page outside node_modules and build output folders.'),
+    h('li', { key: '3' }, 'Check the workspace again to start your first comparison roll.')),
+    h('div', { key: 'actions', style: { display: 'flex', gap: '.6rem', alignItems: 'center', flexWrap: 'wrap' } },
+      h('button', {
+        key: 'recheck', type: 'button', className: 'tc-tr-btn tc-tr-btn-primary',
+        'aria-label': 'Check workspace again for an HTML page',
+        onClick: (e) => { e.preventDefault(); void runRoll() }
+      }, h(RefreshGlyph), 'Check workspace again')))),
+    PaneStyles())
+}
+
 function renderPane() {
   const cur = comparison
-  if (!cur) {
-    return h('div', { style: { padding: '1rem' } },
-      'Taste Roll — click “Taste Roll” above the composer to restyle your own page.')
-  }
-  if (cur.noHtml) {
-    return h('div', { style: { display: 'flex', flexDirection: 'column', height: '100%' } },
-      h('div', { style: { padding: '.5rem .8rem', fontSize: '.8rem', borderBottom: '1px solid var(--line, #ddd)', display: 'flex', gap: '1rem', alignItems: 'baseline' } },
-        h('strong', null, 'Taste Roll')),
-      h('div', { style: { padding: '1rem', fontSize: '.85rem' } }, cur.noHtml.message))
-  }
-  if (!cur.columns.length) {
-    return h('div', { style: { padding: '1rem' } },
-      'Taste Roll — click “Taste Roll” above the composer to restyle your own page.')
-  }
+  if (!cur) return renderEmptyWorkspace()
+  if (cur.noHtml) return renderNoHtmlWorkspace(cur)
+  if (!cur.columns.length) return renderEmptyWorkspace()
+
+  const backendUnavailable = cur.columns.some((c) => gateOf(c) === GATE.UNAUDITED && c.kind === 'error') &&
+    cur.columns.every((c) => gateOf(c) === GATE.RESTORED || (gateOf(c) === GATE.UNAUDITED && c.kind === 'error'))
+
   const kids = []
   kids.push(h('div', {
     key: 'col-original',
-    style: { display: 'flex', flexDirection: 'column', minWidth: '24rem', width: '24rem', borderRight: '1px solid var(--line, #ddd)' }
+    role: 'article',
+    'aria-label': `Baseline: unchanged ${cur.file}`,
+    style: {
+      display: 'flex', flexDirection: 'column', flex: '0 0 24rem', minWidth: '24rem', width: '24rem',
+      borderRight: '1px solid var(--tc-line)', background: 'var(--tc-bg)'
+    }
   },
-    h('div', { style: { padding: '.45rem .7rem', fontSize: '.78rem', fontWeight: 600, borderBottom: '1px solid var(--line, #ddd)' } },
-      `Your work — unchanged (${cur.file})`),
+    h('div', { style: { background: 'var(--tc-surface)', borderBottom: '1px solid var(--tc-line)', flex: '0 0 auto', display: 'flex', flexDirection: 'column' } },
+      h('div', { 'aria-hidden': 'true', style: { height: '4px', background: 'var(--tc-line-strong)' } }),
+      h('div', { style: { padding: '.55rem .75rem .6rem', fontSize: '.78rem', fontWeight: 600, minHeight: COLUMN_HEADER_MIN_HEIGHT, display: 'flex', flexDirection: 'column', gap: '.3rem' } },
+        h('div', { style: { display: 'flex', gap: '.45rem', alignItems: 'center', flexWrap: 'wrap' } },
+          h('span', { style: STAMP_STYLE.BASELINE }, h(StampGlyph, { kind: GATE.RESTORED }), 'BASELINE'),
+          h('span', { style: { fontSize: '.76rem', color: 'var(--tc-ink)' } }, `Your work — unchanged (${cur.file})`)),
+        h('span', { style: { fontSize: '.73rem', color: 'var(--tc-muted)', fontWeight: 500, lineHeight: 1.35 } }, 'Reference anchor — never modified or stamped.'),
+        h('span', { style: { marginTop: 'auto', fontSize: '.72rem', color: 'var(--tc-muted)', fontFamily: 'var(--tc-font-mono)', fontWeight: 500 } }, 'original markup'))),
     h(ColumnFrame, { label: 'Your work', srcdoc: cur.originalHtml })))
+
   cur.columns.forEach((col, i) => {
+    const g = gateOf(col)
+    const statusText = g === GATE.UNAUDITED ? (NOT_VERDICT_LABEL[col.kind] || NOT_VERDICT_LABEL.error) : (g || 'PENDING')
     kids.push(h('div', {
       key: `col-${col.seed}-${i}`,
-      style: { display: 'flex', flexDirection: 'column', minWidth: '24rem', width: '24rem', borderRight: '1px solid var(--line, #ddd)' }
+      role: 'article',
+      'aria-label': `Roll ${i + 1}: ${statusText}`,
+      style: {
+        display: 'flex', flexDirection: 'column', flex: '0 0 24rem', minWidth: '24rem', width: '24rem',
+        borderRight: '1px solid var(--tc-line)', background: 'var(--tc-bg)'
+      }
     },
       h(ColumnHeader, { col, index: i }),
       h(ColumnFrame, { label: `Roll ${i + 1}`, srcdoc: col.srcdoc })))
   })
-  return h('div', { style: { display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' } },
-    h('div', { style: { padding: '.5rem .8rem', fontSize: '.8rem', borderBottom: '1px solid var(--line, #ddd)', display: 'flex', gap: '1rem', alignItems: 'baseline' } },
-      h('strong', null, 'Taste Roll'),
-      h('span', { style: {} }, `${cur.file} — ${cur.why || 'your surface'}`),
-      h('span', { style: { marginLeft: 'auto' } }, 'Each click adds a column; previous columns stay.')),
+
+  return h('div', { className: 'tc-tr-pane', role: 'region', 'aria-label': 'Taste Roll comparison workspace' },
+    h('div', {
+      key: 'header',
+      style: {
+        padding: '.65rem .9rem .6rem',
+        background: 'var(--tc-surface)',
+        borderBottom: '1px solid var(--tc-line)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '.45rem'
+      }
+    },
+      h(BrandLockup, {
+        action: h('button', {
+          key: 'new-roll', type: 'button', className: 'tc-tr-btn tc-tr-btn-compact',
+          'aria-label': 'Roll another design variation',
+          onClick: (e) => { e.preventDefault(); void runRoll() }
+        }, h(RollGlyph), 'New roll')
+      }),
+      h('div', {
+        key: 'summary-row',
+        style: {
+          display: 'flex', gap: '.75rem', alignItems: 'center', flexWrap: 'wrap',
+          paddingTop: '.35rem', borderTop: '1px solid var(--tc-line)'
+        }
+      },
+        h('span', { style: { fontSize: '.84rem', fontWeight: 600, color: 'var(--tc-ink)', lineHeight: 1.35 } },
+          resultSummary(cur.columns)),
+        h(RollRuler, { columns: cur.columns })),
+      h('div', {
+        key: 'surface-row',
+        style: { display: 'flex', gap: '.75rem', alignItems: 'baseline', flexWrap: 'wrap', fontSize: '.74rem', color: 'var(--tc-muted)' }
+      },
+        h('span', { style: { color: 'var(--tc-ink)', fontFamily: 'var(--tc-font-mono)' } }, cur.file),
+        h('span', null, `${cur.why || 'your surface'}`),
+        h('span', { style: { marginLeft: 'auto' } }, 'Each click adds a column; previous columns stay.')),
+      backendUnavailable
+        ? h('div', {
+            key: 'backend-unavailable',
+            style: {
+              display: 'flex', gap: '.5rem', alignItems: 'center', flexWrap: 'wrap',
+              padding: '.45rem .65rem', borderRadius: '.35rem',
+              background: 'var(--tc-warn-surface)', color: 'var(--tc-warn-text)',
+              border: '1px dashed var(--tc-line-strong)', fontSize: '.76rem', fontWeight: 500
+            }
+          },
+          h(StampGlyph, { kind: GATE.UNAUDITED }),
+          h('span', null, 'Audit gate backend unavailable — columns stay visible with no verdict. Use Retry on any column once the agent half is ready.'))
+        : null),
     cur.seamAbsent === true && cur.pinned !== true && Array.isArray(cur.candidates) && cur.candidates.length > 1
       ? h(SurfacePicker, { key: 'surface-picker', files: cur.candidates, current: cur.file })
       : null,
     h(LearningStrip, { key: 'learning' }),
-    h('div', { style: { display: 'flex', flex: '1 1 auto', overflowX: 'auto', height: '100%' } }, kids),
+    h('div', {
+      role: 'region',
+      'aria-label': 'Taste Roll comparison columns',
+      tabIndex: 0,
+      style: { display: 'flex', flex: '1 1 auto', overflowX: 'auto', height: '100%', background: 'var(--tc-bg)' }
+    }, kids),
     /* The pane's ONE live region: only the latest column change, so a
      * re-render that changes nothing else is never re-announced. */
-    h('div', { key: 'live', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true', style: SR_ONLY }, announcement))
+    h('div', { key: 'live', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true', style: SR_ONLY }, announcement),
+    PaneStyles())
 }
 
 /** The pane reads live module state; the original HTML + built column srcdocs
@@ -1995,6 +2596,8 @@ export const __columnGate = Object.freeze({ GATE, GATE_MOVES, NON_VERDICT, gateO
 export const __theme = Object.freeze({ RF_ON, PRESETS: RF.PRESETS, FIELDS: FACES.field, fieldCss, nearestField, fieldOfTasteEvent, buildRolledHtml, contrast: RF.contrast })
 /* Test seam for the look roll. */
 export const __look = Object.freeze({ LOOK_ON, LOOK, lookPrefs, canonLook, describeLook, cleanLook, buildTheme: RF.buildTheme, PLATES: RF.PLATES, ALT_PLATE })
+/* Test seam for the Taste Roll pane tokens, summary and state rendering. */
+export const __pane = Object.freeze({ TOKENS, PANE_CSS, resultSummary, renderPane })
 
 export default {
   /* MUST equal the package folder name (`plugins/tastecheck-hermes/`): the
