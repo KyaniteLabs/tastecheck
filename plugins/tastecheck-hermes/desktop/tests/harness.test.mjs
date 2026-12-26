@@ -1247,3 +1247,136 @@ test('#22 a gate-busy answer (another client holds the lock) is retryable, never
   assert.match(allText(col.children[0]).join(' '), /SHIP/)
   assert.match(allText(findAll(render(), (n) => n.props && n.props['aria-live'])[0]).join(''), /^Roll 2: SHIP/)
 })
+
+/* ---- Issue #54: Desktop Taste Roll SOP acceptance tests ------------------ */
+
+test('SOP #54: all hex colour literals live inside the single TOKENS block and host CSS vars are bound', async () => {
+  const src = readFileSync(new URL('../src/pane.js', import.meta.url), 'utf8')
+  const start = src.indexOf('/* === TOKENS:START === */')
+  const end = src.indexOf('/* === TOKENS:END === */')
+  assert.ok(start >= 0 && end > start, 'single TOKENS block markers present')
+  const outside = src.slice(0, start) + src.slice(end)
+  const strayHex = outside.match(/#[0-9a-fA-F]{3,8}\b/g) || []
+  assert.deepEqual(strayHex, [], `no scattered hex literals outside TOKENS block (found: ${strayHex.join(', ')})`)
+
+  freshGlobals({ cwd: '' })
+  const mod = await importFresh()
+  const { PANE_CSS, TOKENS } = mod.__pane
+  assert.ok(TOKENS.chrome && TOKENS.status && TOKENS.mark && TOKENS.mask && TOKENS.roll, 'token groups present')
+  for (const hostVar of ['--ui-bg-chrome', '--ui-bg-sidebar', '--ui-text-primary', '--ui-text-secondary', '--theme-primary', '--theme-foreground', '--dt-ring', '--dt-font-sans', '--dt-font-mono']) {
+    assert.ok(PANE_CSS.includes(hostVar), `pane CSS binds host variable ${hostVar}`)
+  }
+  /* color-mix() overrides must be gated behind @supports so older engines keep static fallbacks. */
+  assert.match(PANE_CSS, /@supports\s*\(color:\s*color-mix\(in srgb,\s*red,\s*blue\)\)/, 'color-mix overrides guarded by @supports')
+  const lineStrongMix = PANE_CSS.match(/--tc-line-strong:color-mix\(in srgb,var\(--tc-ink\) (\d+)%,var\(--tc-bg\)\)/)
+  assert.ok(lineStrongMix, 'derived --tc-line-strong mix present')
+  assert.ok(Number(lineStrongMix[1]) >= 52, `--tc-line-strong ink weight must stay >= 52% for SC 1.4.11 >= 3:1 (got ${lineStrongMix[1]}%)`)
+  /* Primary button uses host theme vars, never hardcoded hex literals. */
+  const primaryBlock = PANE_CSS.slice(PANE_CSS.indexOf('.tc-tr-btn-primary{'), PANE_CSS.indexOf('.tc-tr-btn-compact{'))
+  assert.doesNotMatch(primaryBlock, /#[0-9a-fA-F]{3,8}\b/, 'primary button binds theme CSS vars with no hardcoded hex')
+  assert.match(primaryBlock, /background:var\(--tc-accent\)/)
+  assert.match(primaryBlock, /color:var\(--tc-on-accent\)/)
+})
+
+test('SOP #54: keyboard focus-visible and prefers-reduced-motion styles are present', async () => {
+  freshGlobals({ cwd: '' })
+  const { __pane } = await importFresh()
+  assert.match(__pane.PANE_CSS, /:focus-visible\s*\{[^}]*outline:\s*2px solid/, 'visible 2px focus-visible outline')
+  assert.match(__pane.PANE_CSS, /@media\s*\(prefers-reduced-motion:\s*reduce\)/, 'prefers-reduced-motion block present')
+  assert.match(__pane.PANE_CSS, /animation:\s*none\s*!important/, 'animations disabled under reduced motion')
+  assert.match(__pane.PANE_CSS, /transition:\s*none\s*!important/, 'transitions disabled under reduced motion')
+})
+
+test('SOP #54: resultSummary produces plain-language shipped/held counts across all states', async () => {
+  freshGlobals({ cwd: '' })
+  const { __pane, __columnGate: G } = await importFresh()
+  const ship = G.newColumn(1, {}, ''); G.stampGate(ship, 'SHIP', [])
+  const hold = G.newColumn(2, {}, ''); G.stampGate(hold, 'HOLD', ['contrast'])
+  const pend = G.newColumn(3, {}, '')
+  const err = G.newColumn(4, {}, ''); G.markUnaudited(err, 'error', ['down'])
+  const rest = { seed: 5, roll: {} }; G.markRestored(rest)
+
+  assert.equal(__pane.resultSummary([ship]), '1 roll compared — 1 shipped, 0 held.')
+  assert.equal(__pane.resultSummary([ship, hold, ship]), '3 rolls compared — 2 shipped, 1 held.')
+  assert.equal(__pane.resultSummary([ship, pend]), '2 rolls compared — 1 shipped, 0 held, 1 auditing.')
+  assert.equal(__pane.resultSummary([err, err]), '2 rolls compared — 0 shipped, 0 held, 2 not audited.')
+  assert.equal(__pane.resultSummary([rest]), '1 roll compared — 0 shipped, 0 held, 1 restored (not audited).')
+})
+
+test('SOP #54: first-roll, no-page, SHIP/HOLD, auditing, and backend-unavailable states render cleanly with accessible controls', async () => {
+  /* (a) First roll / initial workspace */
+  freshGlobals({ cwd: '' })
+  const emptyMod = await importFresh()
+  const emptyPane = emptyMod.__pane.renderPane()
+  const emptyText = allText(emptyPane).join(' ')
+  assert.match(emptyText, /TasteCheck/)
+  assert.match(emptyText, /Taste Roll/)
+  assert.match(emptyText, /Side-by-side design rolls, checked before you ship\./)
+  assert.match(emptyText, /Compare restyled rolls before you ship\./)
+  const emptyBtns = findAll(emptyPane, (n) => n.type === 'button')
+  assert.ok(emptyBtns.length >= 2, 'empty state exposes keyboard-reachable roll actions')
+  emptyBtns.forEach((b) => assert.ok(b.props['aria-label'] && b.props.type === 'button', 'every empty-state button has type and aria-label'))
+
+  /* (b) Active workspace with SHIP, HOLD and auditing in progress */
+  const root = fixtureProject()
+  freshGlobals({ cwd: root })
+  const pending = []
+  let calls = 0
+  const rest = async (path) => {
+    if (path.startsWith('/files/')) return { ok: false, error: 'unavailable' }
+    calls++
+    if (calls === 1) return okShip
+    if (calls === 2) return okHold
+    return new Promise((resolve) => pending.push(resolve))
+  }
+  const ctx = makeCtx(makeFiles(root), {}, rest)
+  ;(await importFresh()).default.register(ctx)
+  const btn = ctx.registered.find((c) => c.id === 'taste-roll').render()
+  await click(btn)
+  await click(btn)
+  await click(btn)
+  const pane = globalThis.__tc.workspaces.at(-1).options.render()
+  const headerText = allText(pane.children[0]).join(' ')
+  assert.match(headerText, /TasteCheck/)
+  assert.match(headerText, /3 rolls compared — 1 shipped, 1 held, 1 auditing\./, 'plain-language summary sentence above columns')
+  const allBtns = findAll(pane, (n) => n.type === 'button')
+  allBtns.forEach((b) => assert.ok(b.props['aria-label'] && b.props.type === 'button', 'every workspace button has type and aria-label'))
+  const cols = paneColumns(pane)
+  assert.match(allText(cols[0].children[0]).join(' '), /BASELINE/)
+  assert.match(allText(cols[1].children[0]).join(' '), /SHIP/)
+  assert.match(allText(cols[1].children[0]).join(' '), /gate passed/)
+  assert.match(allText(cols[2].children[0]).join(' '), /HOLD/)
+  assert.match(allText(cols[2].children[0]).join(' '), /contrast/)
+  assert.match(allText(cols[3].children[0]).join(' '), /GATE…/)
+  /* Each rolled stamp carries an inline SVG icon so verdicts never rely on colour alone. */
+  assert.ok(findAll(cols[1].children[0], (n) => n.type === 'svg').length >= 1, 'SHIP stamp includes shape icon')
+  assert.ok(findAll(cols[2].children[0], (n) => n.type === 'svg').length >= 1, 'HOLD stamp includes shape icon')
+  pending.shift()(okShip)
+  for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r))
+
+  /* (c) No project page configured */
+  const emptyRoot = mkdtempSync(join(tmpdir(), 'tasteroll-sop-empty-'))
+  freshGlobals({ cwd: emptyRoot })
+  const emptyCtx = makeCtx(makeFiles(emptyRoot), {}, restQueue(okShip))
+  ;(await importFresh()).default.register(emptyCtx)
+  await click(emptyCtx.registered.find((c) => c.id === 'taste-roll').render())
+  const noPagePane = globalThis.__tc.workspaces.at(-1).options.render()
+  const noPageText = allText(noPagePane).join(' ')
+  assert.match(noPageText, /NO PAGE/)
+  assert.match(noPageText, /No HTML page in this workspace/)
+  assert.match(noPageText, /tasteroll\.html is never used/)
+  assert.ok(findAll(noPagePane, (n) => n.type === 'button' && /Check workspace again/.test(n.props['aria-label'] || '')).length === 1)
+
+  /* (d) Audit gate backend unavailable */
+  const downRoot = fixtureProject()
+  freshGlobals({ cwd: downRoot })
+  const downCtx = makeCtx(makeFiles(downRoot), {}, restQueue(new Error('ECONNREFUSED'), new Error('ECONNREFUSED')))
+  ;(await importFresh()).default.register(downCtx)
+  const downBtn = downCtx.registered.find((c) => c.id === 'taste-roll').render()
+  await click(downBtn)
+  await click(downBtn)
+  const downPane = globalThis.__tc.workspaces.at(-1).options.render()
+  const downHeader = allText(downPane.children[0]).join(' ')
+  assert.match(downHeader, /2 rolls compared — 0 shipped, 0 held, 2 not audited\./)
+  assert.match(downHeader, /Audit gate backend unavailable/)
+})
