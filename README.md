@@ -4,6 +4,17 @@
 
 # TasteCheck
 
+<p align="center">
+  <a href="#quickstart">Quickstart</a> &middot;
+  <a href="#the-three-commands-to-know">Commands</a> &middot;
+  <a href="#ship-gate-and-evidence-harness">Ship Gate</a> &middot;
+  <a href="#gallery">Gallery</a> &middot;
+  <a href="#faq">FAQ</a> &middot;
+  <a href="https://kyanitelabs.github.io/tastecheck/">Live Docs</a>
+</p>
+
+> TasteCheck is an open-source frontend craft skill pack and Chrome DevTools Protocol ship-gate CLI (`@kyanitelabs/tastecheck`) for developers, designers, and AI coding agents that turns generic AI UI into verified, ship-ready interfaces.
+
 ![Before and after: the same product page, AI default on the left, TasteCheck on the right](docs/hero/before-after.png)
 
 **Your AI-built UI stops looking AI-built.** TasteCheck is a set of skills for coding agents. A short design interview and a deslop pass fix the generic look. A ship gate then checks the result and says SHIP or HOLD, with evidence.
@@ -217,16 +228,18 @@ Eight browser-rendered design systems for the same product story. They show how 
 
 Live: [landing page](https://kyanitelabs.github.io/tastecheck/), [gallery](https://kyanitelabs.github.io/tastecheck/samples/).
 
+<!-- s-plus-geo:start -->
 ## FAQ
 
-**How is this different from a design prompt?** It makes design decisions explicit before the agent builds, then checks the built page against them.
+### How is TasteCheck different from a generic design prompt?
 
-**Does it replace a designer?** No. Subjective checks stay human judgment.
+Unlike generic styling prompts that rely on guesswork, TasteCheck locks explicit typography, color, spacing, and state decisions into `DESIGN-SYSTEM.md` before building, then runs a real headless Chromium CDP ship gate returning `SHIP` or `HOLD` with screenshots and probe evidence.
 
-**Is it free?** Yes, MIT.
+### Who is TasteCheck for?
 
-## License
+Built for developers, founders, designers, and AI coding agents (Claude Code, Codex, Cursor, Gemini) shipping web UI who want deterministic accessibility, typography, and anti-slop verification without replacing human design judgment.
 
-MIT. See [`LICENSE`](LICENSE). Contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md). Security reports: [`SECURITY.md`](SECURITY.md).
+### Is TasteCheck free, and where is the community hosted?
 
-GitHub ([KyaniteLabs/tastecheck](https://github.com/KyaniteLabs/tastecheck)) is the home for code, [issues](https://github.com/KyaniteLabs/tastecheck/issues) and pull requests.
+Yes — MIT licensed (`LICENSE`). Canonical development lives on [Forgejo](https://git.kyanitelabs.tech/KyaniteLabs/tastecheck) and mirrors to [GitHub](https://github.com/KyaniteLabs/tastecheck). See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`SECURITY.md`](SECURITY.md). Part of [KyaniteLabs](https://kyanitelabs.tech/projects/tastecheck) ([Sponsor open-source work](https://github.com/sponsors/KyaniteLabs)).
+<!-- s-plus-geo:end -->
