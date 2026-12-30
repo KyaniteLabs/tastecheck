@@ -1,0 +1,964 @@
+{
+  "schema_version": 1,
+  "kind": "slop-signals-snapshot",
+  "consumer": "tastecheck",
+  "source_of_truth": "agent-policy/policy/slop-signals/signals.json",
+  "source_updated": "2026-12-30",
+  "signal_count": 51,
+  "categories": {
+    "language": "Copy, prose, and chat wording tells",
+    "ui": "Visual, interaction, and layout defaults"
+  },
+  "severities": {
+    "critical": "Ships false evidence, unsafe default, or deceptive behavior; fix immediately.",
+    "high": "Clearly weakens quality or trust; replace with a deliberate choice.",
+    "medium": "Template default that flattens craft or hides decisions; fix when in scope.",
+    "low": "Minor polish tell; clean up opportunistically."
+  },
+  "signals": [
+    {
+      "id": "lang-llm-lexicon",
+      "name": "LLM word-list vocabulary",
+      "category": "language",
+      "severity": "high",
+      "tell": "Uses delve, dive deep, unpack, unleash, elevate, unlock, foster, showcase, underscore, pivotal, intricate, tapestry, testament, beacon, symphony, realm, or landscape where a plain word fits.",
+      "why": "These words are statistical filler; they signal generated text and say less than the plain alternative.",
+      "replace_with": "Use the concrete verb or noun: investigate, explain, add, remove, strengthen, show, prove.",
+      "applies_to": [
+        "copy",
+        "docs",
+        "chat",
+        "code-comments"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "lexical",
+        "patterns": [
+          "\\b(delve|unpack|unleash|elevate|foster|showcase|underscore|pivotal|intricate|tapestry|testament|beacon|symphony|realm)\\b"
+        ]
+      }
+    },
+    {
+      "id": "lang-not-x-but-y",
+      "name": "Not-X-but-Y antithesis template",
+      "category": "language",
+      "severity": "high",
+      "tell": "Uses \"It is not X, it is Y\" or \"Not just X, but Y\" as a reflexive headline or thesis.",
+      "why": "The pattern manufactures profundity without adding a mechanism, receipt, or choice.",
+      "replace_with": "State the fact directly and give the causal explanation or evidence that made the contrast feel needed.",
+      "applies_to": [
+        "copy",
+        "docs",
+        "chat"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "lexical",
+        "patterns": [
+          "\\bnot (just|only) [^.,;]{1,60}(but|--|it is|it's)\\b"
+        ]
+      }
+    },
+    {
+      "id": "lang-rule-of-three",
+      "name": "Reflexive rule-of-three triads",
+      "category": "language",
+      "severity": "medium",
+      "tell": "Every list, slogan, or summary collapses into three parallel adjectives or verbs for rhythm alone.",
+      "why": "Triads are a template rhythm; they hide missing specifics and flatten unequal items.",
+      "replace_with": "List the actual items with their real weights or numbers; two or four is fine when reality is two or four.",
+      "applies_to": [
+        "copy",
+        "docs",
+        "chat",
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed"
+    },
+    {
+      "id": "lang-headline-inflation",
+      "name": "Superlative inflation",
+      "category": "language",
+      "severity": "high",
+      "tell": "Revolutionary, game-changing, cutting-edge, world-class, next-generation, unprecedented, best-in-class, enterprise-grade.",
+      "why": "Unbacked superlatives are the default voice of low-effort marketing and untrustworthy claims.",
+      "replace_with": "Name the measurable property or capability and the receipt; delete the adjective if no receipt exists.",
+      "applies_to": [
+        "copy",
+        "docs",
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "lexical",
+        "patterns": [
+          "\\b(revolutionary|game-chang(?:ing|er)|cutting-edge|world-class|next-generation|unprecedented|best-in-class|enterprise-grade)\\b"
+        ]
+      }
+    },
+    {
+      "id": "lang-throat-clearing",
+      "name": "Throat-clearing opener",
+      "category": "language",
+      "severity": "high",
+      "tell": "Opens with \"In today's fast-paced world\", \"In an era of AI\", \"In the ever-evolving landscape\", or similar scene-setting.",
+      "why": "Delays the point with generic era framing that works for any product and proves nothing.",
+      "replace_with": "Start with the specific user situation, constraint, or result in sentence one.",
+      "applies_to": [
+        "copy",
+        "docs",
+        "chat"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "lexical",
+        "patterns": [
+          "\\b(in today.?s fast-paced world|in an era of|in the ever-evolving|as we navigate|in the modern landscape)\\b"
+        ]
+      }
+    },
+    {
+      "id": "lang-closing-summary",
+      "name": "Restating closeout",
+      "category": "language",
+      "severity": "medium",
+      "tell": "Ends a short message with In conclusion / To summarize / In summary / Overall / In essence.",
+      "why": "A closing wrapper repeats what the reader just read and signals a template rather than a result.",
+      "replace_with": "Stop when the result and next action are stated; no closing recap.",
+      "applies_to": [
+        "docs",
+        "chat"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "lexical",
+        "patterns": [
+          "(^|\\n)\\s*(in conclusion|to summarize|in summary|in essence)\\b"
+        ]
+      }
+    },
+    {
+      "id": "lang-politeness-preamble",
+      "name": "Flattery and servility preamble",
+      "category": "language",
+      "severity": "high",
+      "tell": "Opens with Great question!, Certainly!, I would be happy to help, Sure thing, or excessive compliments.",
+      "why": "Consumes the first line with social theater instead of the answer; reduces operator trust.",
+      "replace_with": "Start with the answer or the first action directly.",
+      "applies_to": [
+        "chat",
+        "copy"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "lexical",
+        "patterns": [
+          "^\\s*(great question|certainly[!,]|sure thing|i.d be happy to|i would be happy to|absolutely!)\\b"
+        ],
+        "case_sensitive": false
+      }
+    },
+    {
+      "id": "lang-hedging-filler",
+      "name": "Empty hedging filler",
+      "category": "language",
+      "severity": "medium",
+      "tell": "It is worth noting, it should be mentioned, that said, ultimately, at the end of the day used as connectors.",
+      "why": "Hedges pad prose and blur whether a statement is verified, inferred, or unknown.",
+      "replace_with": "Delete the hedge or label the claim explicitly as observed, inferred, or unknown.",
+      "applies_to": [
+        "copy",
+        "docs",
+        "chat"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "lexical",
+        "patterns": [
+          "\\b(it is worth noting|it should be noted|it's important to remember|at the end of the day)\\b"
+        ]
+      }
+    },
+    {
+      "id": "lang-vague-adverbs",
+      "name": "Unquantified intensifiers",
+      "category": "language",
+      "severity": "medium",
+      "tell": "Significantly, substantially, truly, deeply, incredibly, remarkably, dramatically used without a number or baseline.",
+      "why": "Intensifiers simulate impact while hiding dose, baseline, and measurement.",
+      "replace_with": "Replace with the measured delta, unit, baseline, and date, or delete the adverb.",
+      "applies_to": [
+        "copy",
+        "docs",
+        "chat",
+        "data"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "lexical",
+        "patterns": [
+          "\\b(significantly|substantially|incredibly|remarkably|dramatically)\\b"
+        ]
+      }
+    },
+    {
+      "id": "lang-fake-specificity",
+      "name": "Unverifiable precision",
+      "category": "language",
+      "severity": "high",
+      "tell": "10x faster, 99.9 percent guaranteed, sub-second everywhere, enterprise-ready: precise-sounding claims with no test, date, unit, or environment.",
+      "why": "Borrowed precision is indistinguishable from fabrication until someone checks.",
+      "replace_with": "Attach the measurement method, environment, date, and raw result or remove the number.",
+      "applies_to": [
+        "copy",
+        "docs",
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed"
+    },
+    {
+      "id": "lang-emoji-decoration",
+      "name": "Emoji decoration in prose and UI chrome",
+      "category": "language",
+      "severity": "medium",
+      "tell": "Emoji replace headings, bullets, status labels, or product icons.",
+      "why": "Decorative emoji add visual noise, break screen readers, and read as template filler.",
+      "replace_with": "Use real headings, labels, and a deliberate icon system; keep emoji only where the product voice needs it.",
+      "applies_to": [
+        "copy",
+        "docs",
+        "ui",
+        "chat"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed"
+    },
+    {
+      "id": "lang-jargon-stack",
+      "name": "Jargon stacking",
+      "category": "language",
+      "severity": "high",
+      "tell": "Chains abstract nouns such as platform, ecosystem, paradigm, synergy, workflow, orchestration, enablement into one sentence.",
+      "why": "Jargon hides who does what and what changes for the user.",
+      "replace_with": "Rewrite as actor, action, object, and outcome in plain words.",
+      "applies_to": [
+        "copy",
+        "docs",
+        "chat"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "lexical",
+        "patterns": [
+          "\\b(paradigm|synergy|synergies|ecosystem|north star|circle back|move the needle|low-hanging fruit)\\b"
+        ]
+      }
+    },
+    {
+      "id": "lang-nominalization",
+      "name": "Nominalization bloat",
+      "category": "language",
+      "severity": "medium",
+      "tell": "Uses the utilization of, the implementation of, the facilitation of, perform an analysis of instead of verbs.",
+      "why": "Noun-heavy prose is longer, harder to scan, and often hides the actor and decision.",
+      "replace_with": "Use the verb: use, implement, facilitate, analyze.",
+      "applies_to": [
+        "copy",
+        "docs",
+        "chat"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed"
+    },
+    {
+      "id": "lang-passive-actor",
+      "name": "Actorless passive voice",
+      "category": "language",
+      "severity": "medium",
+      "tell": "Mistakes were made, it has been decided, action will be taken; the actor and owner vanish.",
+      "why": "Actorless claims remove accountability and make execution impossible to verify.",
+      "replace_with": "Name the actor and the next action: who does what by when.",
+      "applies_to": [
+        "copy",
+        "docs",
+        "chat"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed"
+    },
+    {
+      "id": "lang-punctuation-tic",
+      "name": "Em-dash and bold emphasis tic",
+      "category": "language",
+      "severity": "medium",
+      "tell": "Every clause is parenthesized with em dashes; every other phrase is bolded for artificial emphasis.",
+      "why": "Uniform emphasis pattern is a recognizable generated typography tell and flattens real hierarchy.",
+      "replace_with": "Use punctuation to fit sentence structure; bold only the single decision or result.",
+      "applies_to": [
+        "copy",
+        "docs",
+        "chat"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed"
+    },
+    {
+      "id": "lang-passive-hedge-agent",
+      "name": "Hedged non-commitment in agent replies",
+      "category": "language",
+      "severity": "high",
+      "tell": "I could, I might be able to, one option would be, perhaps we should consider instead of a clear recommendation or completed action.",
+      "why": "Hedged options without a decision push the whole decision cost onto the operator.",
+      "replace_with": "State the chosen action and result; list real alternatives only when a decision is genuinely blocked.",
+      "applies_to": [
+        "chat"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed"
+    },
+    {
+      "id": "lang-faq-boilerplate",
+      "name": "Question-heading FAQ boilerplate",
+      "category": "language",
+      "severity": "medium",
+      "tell": "Every section is a generic question (What is X? Who is X for? Why X?) with circular answers.",
+      "why": "Question-template prose says nothing specific and reads as SEO filler.",
+      "replace_with": "Replace with concrete capability, example, constraint, and receipt sections.",
+      "applies_to": [
+        "docs",
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed"
+    },
+    {
+      "id": "lang-repetition-loop",
+      "name": "Repeating the same point louder",
+      "category": "language",
+      "severity": "medium",
+      "tell": "Restates a prior point in fresh wording instead of adding evidence, a decision, or a new detail.",
+      "why": "Repetition consumes reader attention and masks lack of progress.",
+      "replace_with": "State only the delta; reference the earlier point instead of restating it.",
+      "applies_to": [
+        "chat",
+        "docs"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed"
+    },
+    {
+      "id": "lang-disclaimer-wall",
+      "name": "Excessive disclaimer wall",
+      "category": "language",
+      "severity": "medium",
+      "tell": "Long legalistic caveats or generic AI disclaimers attached to ordinary task output.",
+      "why": "Disclaimers bury the deliverable and erode confidence in the specific result.",
+      "replace_with": "Replace with the one concrete limitation that applies, with evidence.",
+      "applies_to": [
+        "chat",
+        "docs"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed"
+    },
+    {
+      "id": "lang-mixed-metaphor",
+      "name": "Mixed metaphor",
+      "category": "language",
+      "severity": "low",
+      "tell": "Unlocks the engine of the ecosystem journey; metaphors from unrelated domains stacked in one claim.",
+      "why": "Mixed metaphors obscure the actual mechanism and sound generated.",
+      "replace_with": "Describe the mechanism plainly or commit to one accurate metaphor.",
+      "applies_to": [
+        "copy",
+        "docs"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed"
+    },
+    {
+      "id": "lang-superlative-product-name",
+      "name": "Generic adjective product naming",
+      "category": "language",
+      "severity": "medium",
+      "tell": "Names features with Smart, AI-powered, Next-Gen, Unified, or Dynamic prefixes without describing the job.",
+      "why": "Adjective prefixes say nothing and multiply when every feature wants one.",
+      "replace_with": "Name the object or job: Search, Review queue, Import, Audit report.",
+      "applies_to": [
+        "copy",
+        "ui",
+        "product"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed"
+    },
+    {
+      "id": "lang-parallel-bullet-fog",
+      "name": "Parallel bullet fog",
+      "category": "language",
+      "severity": "medium",
+      "tell": "Walls of evenly sized bullets with abstract verbs that all sound the same.",
+      "why": "Uniform bullet shape hides priority and turns decisions into a list of non-statements.",
+      "replace_with": "Pick the top actions; give each concrete owner, object, and evidence.",
+      "applies_to": [
+        "docs",
+        "chat",
+        "copy"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed"
+    },
+    {
+      "id": "lang-unnecessary-translation",
+      "name": "Obvious restatement after evidence",
+      "category": "language",
+      "severity": "low",
+      "tell": "Immediately restates a just-printed result in softer words or a summary box.",
+      "why": "Adds no information after the result is already visible.",
+      "replace_with": "End with the result and next action only.",
+      "applies_to": [
+        "chat",
+        "docs"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed"
+    },
+    {
+      "id": "lang-title-case-noise",
+      "name": "Decorative title-case noise",
+      "category": "language",
+      "severity": "low",
+      "tell": "Capitalizes every concept as a proper noun to make ordinary mechanisms sound like named frameworks.",
+      "why": "False naming invents concepts and makes text harder to parse.",
+      "replace_with": "Use lowercase common nouns unless the term is a real product or defined identifier.",
+      "applies_to": [
+        "copy",
+        "docs"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed"
+    },
+    {
+      "id": "lang-apology-loop",
+      "name": "Apology loop instead of fix",
+      "category": "language",
+      "severity": "medium",
+      "tell": "Repeated apologies or self-rebuke with no corrected artifact or next action.",
+      "why": "Apology theater spends the response on the agent, not the problem.",
+      "replace_with": "State the correction, the cause, and the fixed result or next action in one line.",
+      "applies_to": [
+        "chat"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed"
+    },
+    {
+      "id": "ui-purple-gradient",
+      "name": "Default purple-blue gradient",
+      "category": "ui",
+      "severity": "high",
+      "tell": "Hero, CTA, or background uses the default purple-to-blue or pink-to-purple gradient with no brand reason.",
+      "why": "The default gradient is the single strongest visual marker of untouched AI-generated UI.",
+      "replace_with": "Choose a brief-specific dominant field and derive accent and elevation from the product identity.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-pill-cta",
+      "name": "Pill CTA everywhere",
+      "category": "ui",
+      "severity": "high",
+      "tell": "Every button, tag, and nav item is a fully rounded pill regardless of role.",
+      "why": "A universal pill shape erases hierarchy between primary action, secondary control, and label.",
+      "replace_with": "Use role-specific shapes: primary action, quiet control, inline link, status badge.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-three-card-grid",
+      "name": "Default three-card feature grid",
+      "category": "ui",
+      "severity": "high",
+      "tell": "Page falls into a centered hero followed by three equal feature cards and a CTA band.",
+      "why": "The three-card skeleton is a template that fits no domain and signals unread content.",
+      "replace_with": "Derive page topology from the product workflow: comparison table, workbench, timeline, or asymmetric band.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-centered-hero",
+      "name": "Centered generic hero",
+      "category": "ui",
+      "severity": "high",
+      "tell": "Centered eyebrow, oversized headline, two buttons, and abstract visual with no product content.",
+      "why": "Centered hero boilerplate says nothing about the product and pushes real content below the fold.",
+      "replace_with": "Lead with a task-specific view, real product surface, or concrete outcome; align the reading flow deliberately.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-glassmorphism",
+      "name": "Indiscriminate glassmorphism",
+      "category": "ui",
+      "severity": "medium",
+      "tell": "Blurred translucent cards over a colored gradient with no depth or layering need.",
+      "why": "Decoration simulates depth without hierarchy and hurts contrast and readability.",
+      "replace_with": "Use a deliberate elevation regime: hairline, layered shadow, tactile recessed, or ruled structure.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-emoji-icons",
+      "name": "Emoji used as icons or system markers",
+      "category": "ui",
+      "severity": "high",
+      "tell": "Emoji substitute for a consistent icon set in controls, tags, or status.",
+      "why": "Emoji render inconsistently across platforms, carry uncontrolled tone, and look like placeholder chrome.",
+      "replace_with": "Draw or use one icon system with accessible names; reserve emoji for deliberate expressive copy.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-default-font",
+      "name": "Unexamined default typography",
+      "category": "ui",
+      "severity": "high",
+      "tell": "No declared typeface pairing or scale; body and headings fall back to browser or system defaults.",
+      "why": "Type is the primary design material; leaving it to chance produces a generic first impression.",
+      "replace_with": "Choose a type stance tied to the product voice and define a measurable scale.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-radius-soup",
+      "name": "Uniform large border radius",
+      "category": "ui",
+      "severity": "medium",
+      "tell": "Every card, input, control, and container uses the same large rounded radius.",
+      "why": "Uniform radius destroys role distinction and flattens nested surfaces.",
+      "replace_with": "Set radius by role and compute nested radii concentrically.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-shadow-everywhere",
+      "name": "Uniform blurry drop shadow",
+      "category": "ui",
+      "severity": "medium",
+      "tell": "Every surface carries the same blurred shadow with no z-index or light source rationale.",
+      "why": "Shadows stop communicating elevation and make the page muddy.",
+      "replace_with": "Choose an elevation regime and reserve shadow for elements that actually lift.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-neon-dark",
+      "name": "Neon-on-black AI aesthetic",
+      "category": "ui",
+      "severity": "high",
+      "tell": "Black background with glowing cyan or purple borders and gradient text as the default theme.",
+      "why": "The glow aesthetic is a recognizable generated template unrelated to most products.",
+      "replace_with": "Set theme polarity and accent from the domain; give color semantic roles.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-kpi-card-clutter",
+      "name": "Fake KPI card dashboard",
+      "category": "ui",
+      "severity": "high",
+      "tell": "Row of equal metric cards with decorative sparklines, arrows, and no decision or baseline.",
+      "why": "Dashboard decoration displaces the comparison and next action the operator needs.",
+      "replace_with": "Show the decision-driving metric with baseline, delta, unit, and drill-down.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-bento-boilerplate",
+      "name": "Generic bento grid",
+      "category": "ui",
+      "severity": "medium",
+      "tell": "Asymmetric rounded tiles with abstract icons arranged for visual novelty rather than information priority.",
+      "why": "Bento layout is a current default rather than a response to content weight.",
+      "replace_with": "Lay out by reading order and importance; use asymmetry only when content demands it.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-stock-hero",
+      "name": "Stock or abstract blob hero",
+      "category": "ui",
+      "severity": "high",
+      "tell": "Hero uses generic stock photography, 3D blobs, or abstract mesh instead of the product or customers.",
+      "why": "Interchangeable imagery signals no relationship to the product and erodes credibility.",
+      "replace_with": "Show the real product surface, a concrete artifact, or a commissioned illustration with point of view.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-icon-decoration",
+      "name": "Meaningless decorative icons",
+      "category": "ui",
+      "severity": "medium",
+      "tell": "Every heading and list item carries a small icon that adds no function or category signal.",
+      "why": "Decorative icon repetition creates visual noise and false affordance.",
+      "replace_with": "Remove icons that do not encode role, status, or action.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-badge-wall",
+      "name": "Badge and chip decoration wall",
+      "category": "ui",
+      "severity": "medium",
+      "tell": "Dense rows of colored pills used for ornament rather than meaningful state.",
+      "why": "Badge inflation erases state semantics and adds visual clutter.",
+      "replace_with": "Reserve badges for hard state and define one semantic color system.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-rainbow-accent",
+      "name": "Competing accent colors",
+      "category": "ui",
+      "severity": "medium",
+      "tell": "Multiple saturated accent hues used across unrelated controls with no semantic mapping.",
+      "why": "Without semantic color roles the eye has no hierarchy and state is ambiguous.",
+      "replace_with": "Assign roles: one brand accent, semantic success/warn/danger, neutral surfaces.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-invisible-focus",
+      "name": "Removed or invisible keyboard focus",
+      "category": "ui",
+      "severity": "critical",
+      "tell": "Focus outline is removed or visually indistinguishable from rest state.",
+      "why": "Keyboard users cannot see where they are; this is a functional defect, not polish.",
+      "replace_with": "Provide a strong visible focus style on every interactive element.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-contrast-fail",
+      "name": "Low-contrast gray-on-gray text",
+      "category": "ui",
+      "severity": "high",
+      "tell": "Muted text falls below WCAG contrast or relies on subtle color against tinted backgrounds.",
+      "why": "Unreadable text fails the user and accessibility requirements.",
+      "replace_with": "Measure and meet contrast targets with real tokens; never eyeball.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-motion-theater",
+      "name": "Gratuitous animation",
+      "category": "ui",
+      "severity": "medium",
+      "tell": "Fade-in, float, parallax, and bounce effects without communicating state or direction.",
+      "why": "Motion without purpose distracts, harms accessibility, and masks weak hierarchy.",
+      "replace_with": "Animate only state change, spatial relationship, or essential feedback; honor reduced motion.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-layout-shift",
+      "name": "Unstable loading layout",
+      "category": "ui",
+      "severity": "medium",
+      "tell": "Spinners or late content cause geometry to jump; skeletons lack the final footprint.",
+      "why": "Layout shift breaks reading position and control targeting.",
+      "replace_with": "Reserve exact final geometry for loading and empty states.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-hover-only",
+      "name": "Hover-only affordance",
+      "category": "ui",
+      "severity": "medium",
+      "tell": "Critical actions or explanations appear only on hover; touch and keyboard cannot discover them.",
+      "why": "Hidden-on-hover controls exclude touch and keyboard users and delay task discovery.",
+      "replace_with": "Keep primary affordances always visible; hover may only reveal secondary convenience.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-empty-dead-end",
+      "name": "Dead-end empty state",
+      "category": "ui",
+      "severity": "medium",
+      "tell": "No data state shows a blank area or a bare No items message with no explanation or action.",
+      "why": "Empty states are first-run experiences; a dead end strands the user.",
+      "replace_with": "Explain what belongs here, why it is empty, and the exact next action.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-modal-overuse",
+      "name": "Modal for every decision",
+      "category": "ui",
+      "severity": "medium",
+      "tell": "Dialogs and overlays intercept simple choices that belong inline.",
+      "why": "Modal stacking traps focus and interrupts flow for low-stakes actions.",
+      "replace_with": "Use inline disclosure, drawers, or direct controls unless the action is destructive or focused.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-placeholder-copy",
+      "name": "Placeholder copy shipped",
+      "category": "ui",
+      "severity": "high",
+      "tell": "Lorem ipsum, insert copy here, TBD, or generic sample text remains in shipped UI.",
+      "why": "Placeholder text proves the surface was never reviewed as a product.",
+      "replace_with": "Replace with final copy grounded in the real domain and user task.",
+      "applies_to": [
+        "ui",
+        "copy"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "lexical",
+        "patterns": [
+          "\\b(lorem ipsum|insert (copy|text|heading)|placeholder|tbd|coming soon)\\b"
+        ]
+      }
+    },
+    {
+      "id": "ui-tiny-tap-targets",
+      "name": "Tiny touch targets and desktop-only layout",
+      "category": "ui",
+      "severity": "high",
+      "tell": "Buttons under 44px on touch, clipped mobile layouts, or desktop-only navigation.",
+      "why": "Ignores the narrow viewport where most products are used.",
+      "replace_with": "Verify the narrow viewport, enlarge tap targets, and test with real content.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    },
+    {
+      "id": "ui-fake-progress",
+      "name": "Fake progress or activity theater",
+      "category": "ui",
+      "severity": "high",
+      "tell": "Progress bars, live counters, or activity feeds driven by animation or invented data rather than real work.",
+      "why": "Fabricated state misleads users and commits product fraud at the interface layer.",
+      "replace_with": "Bind progress to measured work or show honest indeterminate state.",
+      "applies_to": [
+        "ui"
+      ],
+      "status": "active",
+      "added": "2026-12-30",
+      "source": "seed",
+      "detection": {
+        "type": "visual"
+      }
+    }
+  ]
+}

@@ -11,6 +11,8 @@ description: >-
 Slop is predictable, uncommitted design, not merely ugly design. Audit surface, structure, and
 voice against the brief; repair with a specific, verifiable choice.
 
+**Fleet Slop Signals Database:** before diagnosing, consult `references/slop-signals.json` (the UI/language snapshot synced from agent-policy §26) and run `slop-signals search <topic>` when the CLI is installed. Name matching signal ids in findings; record new tells in the master with `slop-signals add` and resync.
+
 ## Repair order and evidence contract
 
 1. Establish brief, preserved signals, and artifact; separate surface, structural, and verbal findings.
@@ -78,4 +80,3 @@ Canonical detail: [contract.json](contract.json).
 - Stop / handoff: Stop before changing a coherent branded choice that is supported by the brief. (+2 in contract.json); receives [design-system-interview, improve-existing-website, art-direction, responsive-layout] -> sends [web-typography, color-system, humanize-copy, tastecheck-pass, a11y-pass, empty-states, form-ux, micro-motion]
 - Output: prioritized anti-slop repair specification and committed direction
 - Evidence: `table_with_evidence` with `status`, `reason`, `remediation`, `evidence`, `provenance`.
-<!-- contract:v1:end -->
