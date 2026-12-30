@@ -9,6 +9,7 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
+import { compileDbSlopPatterns } from "../../lib/slop-signals.mjs";
 
 const EVALUATOR_MODEL = "gpt-5.6-luna";
 const SLOP_THRESHOLD = 5.0;
@@ -98,7 +99,8 @@ export function evaluateAntiSlop(attempt, context = {}) {
   const analysisText = abstentions.text;
   const findings = [];
   let totalWeight = 0;
-  for (const pattern of SLOP_PATTERNS) {
+  const patterns = [...SLOP_PATTERNS, ...compileDbSlopPatterns(SLOP_PATTERNS)];
+  for (const pattern of patterns) {
     pattern.regex.lastIndex = 0;
     const matches = [...analysisText.matchAll(pattern.regex)];
     if (matches.length === 0) continue;
@@ -109,6 +111,7 @@ export function evaluateAntiSlop(attempt, context = {}) {
       label: pattern.label,
       count: matches.length,
       weight: pattern.weight,
+      source: pattern.source ?? "builtin",
       score: Number(score.toFixed(2)),
       examples: matches.slice(0, 3).map((match) => match[0]),
     });
